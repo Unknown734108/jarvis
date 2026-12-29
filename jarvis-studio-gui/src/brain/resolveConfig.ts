@@ -32,6 +32,7 @@ export interface StoredKeys {
   mistralKey?: string;
   nvidiaKey?: string;
   tavilyKey?: string;
+  elevenlabsKey?: string;
   model?: string;
   pinnedLocation?: string;
   /** auto | vertex | gemini | groq | openrouter | nvidia | mistral */
@@ -102,6 +103,7 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
     ["mistral", stored.mistralKey],
     ["nvidia", stored.nvidiaKey],
     ["tavily", stored.tavilyKey],
+    ["elevenlabs", stored.elevenlabsKey],
   ] as const) {
     const split = splitKeys(raw);
     if (split.length) keys[id] = split;

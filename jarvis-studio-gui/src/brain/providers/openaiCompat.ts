@@ -16,6 +16,7 @@ import { platformFetch } from "../tools/httpClient";
 import { GROQ_DEFAULT } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { sharedUsageTracker } from "../usageTracker";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 export interface CompatPreset {
@@ -176,6 +177,11 @@ export class OpenAICompatProvider implements LLMProvider {
       });
     }
     quota.onSuccess(route);
+    sharedUsageTracker.recordLlm(
+      this.name,
+      messages.map((m) => m.content).join(" "),
+      text,
+    );
     return { text, toolCalls };
   }
 }

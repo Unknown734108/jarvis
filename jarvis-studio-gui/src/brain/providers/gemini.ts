@@ -3,7 +3,7 @@
  *
  * Uses the Vertex AI global endpoint when tier=vertex and a project id is set;
  * otherwise the Gemini Developer API (generativelanguage.googleapis.com).
- * API keys (AIza… / AQ.…) authenticate via ?key=; OAuth tokens (ya29.…) via Bearer.
+ * API keys (AIza… / AQ.…) authenticate via the `x-goog-api-key` header; OAuth tokens (ya29.…) via Bearer.
  */
 
 import type { BrainConfig } from "../config";
@@ -14,6 +14,7 @@ import { GEMINI_DEFAULT, VERTEX_DEFAULT } from "../resolveConfig";
 import { getAccessToken, extractProjectId } from "./vertexAuth";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { sharedUsageTracker } from "../usageTracker";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
@@ -76,11 +77,12 @@ export class GeminiProvider implements LLMProvider {
       body,
       signal: opts?.signal,
     });
+    const inputText = messages.map((m) => m.content).join(" ");
     // Vertex authenticates with the Service Account JSON, not an API key — one
     // credential, so that route always sits at index 0.
     return t.serviceAccount
-      ? this.finalize(res, "vertex", { provider: "vertex", model: t.model, keyIndex: 0 })
-      : this.finalize(res, this.name, { provider: this.name, model: t.model, keyIndex });
+      ? this.finalize(res, "vertex", { provider: "vertex", model: t.model, keyIndex: 0 }, inputText)
+      : this.finalize(res, this.name, { provider: this.name, model: t.model, keyIndex }, inputText);
   }
 
   /** Where and how the native phone operator should POST for this route. */
@@ -98,6 +100,7 @@ export class GeminiProvider implements LLMProvider {
     res: Response,
     providerLabel: string,
     route: quota.Route,
+    inputText: string,
   ): Promise<LLMReply> {
     quota.noteResponse(route, res.status, res.headers);
     if (!res.ok) {
@@ -111,7 +114,9 @@ export class GeminiProvider implements LLMProvider {
       });
     }
     quota.onSuccess(route);
-    return parseResponse(await res.json());
+    const parsed = parseResponse(await res.json());
+    sharedUsageTracker.recordLlm(providerLabel, inputText, parsed.text);
+    return parsed;
   }
 
   private endpoint(model: string, action: string): string {
@@ -132,7 +137,7 @@ export class GeminiProvider implements LLMProvider {
    * The URL + auth headers for one generateContent call on this route — the single
    * place endpoint and credential knowledge lives, used by chat() and by wire().
    * With a Service Account configured it is Vertex over the JWT→OAuth2 flow;
-   * otherwise an API key (AIza…/AQ.… via ?key=, a ya29. token via Bearer).
+   * otherwise an API key (AIza…/AQ.… via `x-goog-api-key` header, a ya29. token via Bearer).
    */
   private async target(
     requested: string,
