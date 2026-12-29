@@ -101,7 +101,7 @@ export interface DispatchDeps {
   shouldStopPhoneTask?: () => boolean;
   /** Asks the user, UP FRONT, to approve a phone task whose goal has an external
    *  side effect (send, share, post, call). It can only be asked before the task
-   *  starts: afterwards JARVIS's UI is behind the app being driven. Without this
+   *  starts: afterwards ASTRA's UI is behind the app being driven. Without this
    *  hook such tasks are refused. R3 (payments, credentials, deletion, security)
    *  is never pre-approved — the native operator suspends at that step instead. */
   authorizePhoneAction?: (request: PhonePolicyRequest) => Promise<PhoneApprovalDecision>;
@@ -602,7 +602,7 @@ const COMM_APP_LABEL: Record<string, string> = { whatsapp: "WhatsApp", sms: "SMS
 
 /**
  * JARVIS controlling its OWN interface. Unlike phone_task (which drives OTHER apps
- * through the accessibility service — and can barely see JARVIS's own canvas HUD),
+ * through the accessibility service — and can barely see ASTRA's own canvas HUD),
  * this speaks directly to the React layer: `deps.onUiCommand` hands the action to
  * App.jsx's uiCommand effect, which owns every panel/toggle. No a11y, no screenshots.
  */
@@ -652,16 +652,16 @@ const OPERATOR_JOURNAL_DEADLINE_MS = 450_000;
 
 const A11Y_OFF_SUMMARY =
   "I can't control your phone yet, sir — I don't have Accessibility access, so I can't " +
-  "see or touch the screen, and I haven't done anything. Turn on “JARVIS” in " +
+  "see or touch the screen, and I haven't done anything. Turn on “ASTRA” in " +
   "Settings ▸ Accessibility ▸ Installed apps, then ask me again.";
 
 /** isEnabled() passed (the switch is on in Settings) but native has no bound
  *  service: Android stopped it after the app crashed or was force-stopped, and
  *  won't rebind until the switch is cycled. "Turn it on" would confuse — it IS on. */
 const A11Y_STALE_SUMMARY =
-  "I can't control your phone right now, sir, and I haven't done anything. JARVIS's " +
+  "I can't control your phone right now, sir, and I haven't done anything. ASTRA's " +
   "Accessibility switch is on, but Android has stopped the service (it does that after " +
-  "the app crashes or is force-stopped). Turn “JARVIS” off and on again in Settings ▸ " +
+  "the app crashes or is force-stopped). Turn “ASTRA” off and on again in Settings ▸ " +
   "Accessibility ▸ Installed apps, then ask me again.";
 
 /**
@@ -753,7 +753,7 @@ async function runPhone(deps: DispatchDeps, goal: string, stayInApp = false): Pr
   };
 
   // ── Consent is taken UP FRONT, not mid-task ────────────────────────────────
-  // From the moment the task starts, JARVIS's own UI is behind WhatsApp/Chrome/…,
+  // From the moment the task starts, ASTRA's own UI is behind WhatsApp/Chrome/…,
   // so a mid-task prompt is a question nobody sees. Native decides whether the goal
   // needs it (an external side effect — send, share, post, call); we ask now, while
   // the user is still looking at JARVIS and has just said what they want.

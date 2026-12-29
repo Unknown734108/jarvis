@@ -303,7 +303,7 @@ export function ActivityContent({
           </label>
           {!routines.length && (
             <p className="gesture-muted">
-              Save a routine in JARVIS first. You can still practice the gesture here.
+              Save a routine in ASTRA first. You can still practice the gesture here.
             </p>
           )}
         </section>
@@ -326,7 +326,7 @@ export function ActivityContent({
       )}
       {controls.status.running && !controls.practice && (
         <p className="gesture-muted gesture-touch-hint">
-          You can tap these controls too. Keep JARVIS visible.
+          You can tap these controls too. Keep ASTRA visible.
         </p>
       )}
     </>

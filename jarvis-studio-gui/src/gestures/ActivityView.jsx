@@ -134,7 +134,7 @@ export default function ActivityView({ controls, compact = false }) {
                   controls.changeConfig({ reader: controls.latestReply })
                 }
               >
-                Use latest JARVIS reply
+                Use latest ASTRA reply
               </button>
               <label>
                 Reading text
@@ -354,7 +354,7 @@ export default function ActivityView({ controls, compact = false }) {
       )}
       {config.mode === "phone" && (
         <section className="activity-content" aria-label="Phone controls">
-          <p>Control sound, flashlight and brightness. Keep JARVIS visible for hand gestures.</p>
+          <p>Control sound, flashlight and brightness. Keep ASTRA visible for hand gestures.</p>
           <QuickControls controls={controls} />
         </section>
       )}

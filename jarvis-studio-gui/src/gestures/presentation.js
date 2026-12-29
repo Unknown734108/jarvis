@@ -31,12 +31,12 @@ export const ACTIVITIES = {
     icon: "hand",
     description: "Control your phone’s sound, flashlight and screen brightness.",
     prompt:
-      "No PC needed. Start music in its app, then return to JARVIS to control it. Keep JARVIS visible for hand gestures.",
+      "No PC needed. Start music in its app, then return to ASTRA to control it. Keep ASTRA visible for hand gestures.",
   },
   voice: {
     name: "Voice",
     icon: "mic",
-    description: "Talk to JARVIS with your hands.",
+    description: "Talk to ASTRA with your hands.",
     prompt: "Hold peace to talk. Lower your hand to send.",
   },
   media: {
@@ -49,13 +49,13 @@ export const ACTIVITIES = {
     name: "Slides",
     icon: "screen",
     description: "Move through a presentation on your PC.",
-    prompt: "Keep JARVIS visible and give the presentation window focus.",
+    prompt: "Keep ASTRA visible and give the presentation window focus.",
   },
   reading: {
     name: "Read",
     icon: "note",
     description: "Read at your own pace. Turn pages or listen aloud.",
-    prompt: "Paste something to read, or use JARVIS’s latest reply.",
+    prompt: "Paste something to read, or use ASTRA’s latest reply.",
   },
   photo: {
     name: "Photo",
@@ -85,12 +85,12 @@ export const ACTIVITIES = {
     name: "Microphone",
     icon: "mic",
     description: "Control the system microphone where supported.",
-    prompt: "Keep JARVIS visible. Check which microphone your meeting app uses.",
+    prompt: "Keep ASTRA visible. Check which microphone your meeting app uses.",
   },
   hud: {
     name: "Point & pinch",
     icon: "cursor",
-    description: "Move around JARVIS with your hand.",
+    description: "Move around ASTRA with your hand.",
     prompt: "Point to move. Pinch and release on a safe button or card.",
   },
   custom: {

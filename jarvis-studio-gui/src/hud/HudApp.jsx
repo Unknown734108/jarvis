@@ -42,7 +42,7 @@ import { stripMarkdownForSpeech } from "../brain/formatting";
 const STATUS_TEXT = {
   idle: [
     "Standing by",
-    IS_MOBILE ? "Say “Hey Jarvis”, or tap the orb." : "Say “Hey Jarvis”, or click the orb.",
+    IS_MOBILE ? "Say “Hey Astra”, or tap the orb." : "Say “Hey Astra”, or click the orb.",
   ],
   listening: [
     "Listening…",
@@ -117,7 +117,7 @@ function AskBar({ onSend, onListen, status, placeholder }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
-        aria-label="Ask JARVIS"
+        aria-label="Ask ASTRA"
         enterKeyHint="send"
       />
       <button
@@ -362,7 +362,7 @@ export function JarvisHUD({
         {!IS_MOBILE && <button type="button" className="home-hands-free" onClick={onOpenHandsFree}>Hands-free</button>}
         <div className="home-brand">
           <span className="home-logo" aria-hidden />
-          <span className="home-name">JARVIS</span>
+          <span className="home-name">ASTRA</span>
           {!IS_MOBILE && (
             <button
               type="button"
@@ -416,13 +416,13 @@ export function JarvisHUD({
           {column("left")}
         </aside>
 
-        <section className="home-hero" aria-label="JARVIS">
+        <section className="home-hero" aria-label="ASTRA">
           <HeroClock />
           <Core
             status={shownStatus}
             rgb={c.rgb}
             onClick={busy ? onStop : onListen}
-            label={busy ? "Stop" : "Talk to JARVIS"}
+            label={busy ? "Stop" : "Talk to ASTRA"}
           />
           <div className="hero-status" role="status">
             {hudCards && <Waveform status={shownStatus} />}
@@ -468,7 +468,7 @@ export function JarvisHUD({
             placeholder={
               agentMode && activeAgent !== "auto"
                 ? `Ask the ${agentById(activeAgent).name} agent…`
-                : "Ask JARVIS anything…"
+                : "Ask ASTRA anything…"
             }
           />
 
@@ -483,7 +483,7 @@ export function JarvisHUD({
           )}
           {hudCards && (
             <div className="im-tag" aria-hidden="true">
-              Just A Rather Very Intelligent System
+              Autonomous Smart Task & Response Assistant
             </div>
           )}
         </section>

@@ -51,10 +51,10 @@ object WhatsAppInbox {
 
     // ── Pure (JVM-tested) ──
 
-    private val NAME = Regex("""^\W*(?:(?:hey|hi|ok(?:ay)?|yo)\W+)?jarvis\b\W*""", RegexOption.IGNORE_CASE)
+    private val NAME = Regex("""^\W*(?:(?:hey|hi|ok(?:ay)?|yo)\W+)?(?:astra|jarvis)\b\W*""", RegexOption.IGNORE_CASE)
 
-    /** The command in a message that starts with JARVIS's name, without the name; null
-     *  when it doesn't (not for JARVIS). The desktop's whatsapp_channel.addressed. */
+    /** The command in a message that starts with ASTRA's name (or legacy Jarvis), without the name;
+     *  null when it doesn't (not for ASTRA). */
     fun addressed(text: String): String? {
         val m = NAME.find(text) ?: return null
         return text.substring(m.range.last + 1).trim()
@@ -167,8 +167,8 @@ object WhatsAppInbox {
         )
         val n = NotificationCompat.Builder(context, PhonePlugin.REMINDER_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("WhatsApp for JARVIS from ${c.sender}")
-            .setContentText("“${c.text}” — tap and JARVIS answers it.")
+            .setContentTitle("WhatsApp for ASTRA from ${c.sender}")
+            .setContentText("“${c.text}” — tap and ASTRA answers it.")
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

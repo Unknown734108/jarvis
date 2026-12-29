@@ -30,7 +30,7 @@ export default function BootOverlay({
           {secs < 40 ? "Starting" : "Connection needs attention"}
         </div>
         <h1 id="boot-title" className="setup-title">
-          JARVIS
+          ASTRA
         </h1>
         <p className="setup-sub" role="status">
           {secs < 40
@@ -55,7 +55,7 @@ export default function BootOverlay({
             {localAssistant
               ? "The assistant runs in this app. Retry startup if local configuration could not load; you can still use reading and steps."
               : native
-                ? "Restart JARVIS if the backend is unavailable. Backend diagnostics are in the app's backend.log."
+                ? "Restart ASTRA if the backend is unavailable. Backend diagnostics are in the app's backend.log."
                 : "This desktop preview needs its backend running on this computer. Reading and steps work without it. The Android preview runs its assistant in the browser."}
           </p>
         </details>

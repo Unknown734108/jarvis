@@ -520,9 +520,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 REMINDER_CHANNEL_ID,
-                "JARVIS Reminders",
+                "ASTRA Reminders",
                 NotificationManager.IMPORTANCE_HIGH,
-            ).apply { description = "Reminders and timers you asked JARVIS to set." }
+            ).apply { description = "Reminders and timers you asked ASTRA to set." }
             nm.createNotificationChannel(channel)
         }
     }
@@ -661,7 +661,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val options = invoke.parseArgs(GestureStartArgs::class.java)
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) {
-                invoke.resolve(result(false, "Open JARVIS to start the gesture camera."))
+                invoke.resolve(result(false, "Open ASTRA to start the gesture camera."))
                 return@runOnUiThread
             }
             if (ContextCompat.checkSelfPermission(activity, android.Manifest.permission.CAMERA)
@@ -756,7 +756,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         if (WakeWordService.isListening) {
-            invoke.resolve(result(true, "already listening for Hey Jarvis"))
+            invoke.resolve(result(true, "already listening for Hey Astra"))
             return
         }
 
@@ -774,7 +774,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         fun finish(ok: Boolean, reason: String?) {
             if (!resolved.compareAndSet(false, true)) return
             if (ok) {
-                invoke.resolve(result(true, "listening for Hey Jarvis"))
+                invoke.resolve(result(true, "listening for Hey Astra"))
                 return
             }
             // Only blame "microphone access" when the failure actually looks like a
@@ -786,7 +786,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 Regex("permission|denied|securityexception|audiorecord", RegexOption.IGNORE_CASE)
                     .containsMatchIn(reason)
             val summary = when {
-                looksLikePermission -> "Could not start wake word — allow microphone access for JARVIS."
+                looksLikePermission -> "Could not start wake word — allow microphone access for ASTRA."
                 reason != null -> "Could not start wake word: $reason"
                 else -> "Could not start wake word."
             }
@@ -1134,7 +1134,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         windowId = args.windowId,
     )
 
-    private fun serviceOff() = result(false, "The JARVIS accessibility service isn't enabled.")
+    private fun serviceOff() = result(false, "The ASTRA accessibility service isn't enabled.")
 
     private fun sampleCpu(): Int {
         return try {
@@ -1595,7 +1595,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             return
         }
         if (service() == null) {
-            invoke.resolve(result(false, "The JARVIS accessibility service isn't enabled.").apply {
+            invoke.resolve(result(false, "The ASTRA accessibility service isn't enabled.").apply {
                 put("error", "accessibility_disabled")
             })
             return
@@ -2196,7 +2196,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun calendarAction(invoke: Invoke) {
         val args = invoke.parseArgs(CalendarArgs::class.java)
-        val title = args.title.trim().ifEmpty { "JARVIS" }
+        val title = args.title.trim().ifEmpty { "ASTRA" }
         // A zero-length event renders as a point in time in most calendar UIs and is
         // easy to miss, so give a bare agenda item a sensible half-hour block.
         val start = args.startMillis

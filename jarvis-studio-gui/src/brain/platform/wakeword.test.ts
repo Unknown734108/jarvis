@@ -115,6 +115,24 @@ describe("commandAfterWake", () => {
     expect(heardWakePhrase("Hey Astra", "jarvis")).toBe(false);
     expect(heardWakePhrase("Hey Astra", "astra")).toBe(true);
   });
+
+  it("handles spoken 'Hey Astra' in WakeWordListener.onWake with matching prompt", async () => {
+    const onCommand = vi.fn();
+    const transcribe = vi.fn(async () => "Hey Astra, open Spotify.");
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand,
+      transcribe,
+      wakeIdentity: "astra",
+    });
+    (l as unknown as { on: boolean }).on = true;
+    await (l as unknown as { onWake: (c: { wav: string; speech: boolean }) => Promise<void> }).onWake({
+      wav: btoa("RIFF"),
+      speech: true,
+    });
+    expect(transcribe).toHaveBeenCalledWith(expect.any(Blob), { prompt: "Astra" });
+    expect(onCommand).toHaveBeenCalledWith("open Spotify.");
+  });
 });
 
 describe("wake sensitivity settings", () => {
@@ -208,7 +226,7 @@ describe("the one-clip command", () => {
     // The hint is the name alone: the command prompt names "Hey JARVIS", and Whisper can
     // echo its prompt on noise — which would pass every false wake.
     const [blob, o] = transcribe.mock.calls[0]!;
-    expect(o).toEqual({ prompt: "Jarvis" });
+    expect(o).toEqual({ prompt: "Astra, Jarvis" });
     expect(blob.type).toBe("audio/wav");
   });
 

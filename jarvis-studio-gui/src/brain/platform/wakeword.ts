@@ -100,6 +100,8 @@ export interface WakeWordOpts {
   // compute the config signature so syncWakeWord() knows when to restart the engine.
   /** `prompt: ""` asks for no vocabulary prompt (the wake check needs an unbiased ear). */
   transcribe?: (blob: Blob, o?: { prompt?: string }) => Promise<string>;
+  /** Wake-phrase identity checked in the transcript: "astra", "jarvis", or "both" (default). */
+  wakeIdentity?: WakeIdentity;
   isBusy: () => boolean;
   onStatus?: (s: "listening" | "idle") => void;
   onCommand: (text: string) => void;
@@ -283,7 +285,7 @@ export class WakeWordListener {
       void invoke("plugin:phone|start_wake_word").catch(() => {});
       if (this.notListeningStreak === 20) {
         this.opts.onFatal?.(
-          "Could not start on-device wake word — check that JARVIS has microphone access.",
+          "Could not start on-device wake word — check that ASTRA has microphone access.",
         );
       }
     }
@@ -303,24 +305,28 @@ export class WakeWordListener {
       // to invent a phantom command.
       if (!c || !c.speech || !this.on) return;
 
+      const identity: WakeIdentity = this.opts.wakeIdentity ?? "both";
+      const prompt =
+        identity === "astra" ? "Astra" : identity === "jarvis" ? "Jarvis" : "Astra, Jarvis";
+
       let text = "";
       try {
         const wav = new Blob([base64ToBytes(c.wav)], { type: "audio/wav" });
-        // The hint is the name alone, never the command prompt's "Hey JARVIS": Whisper can
-        // echo its prompt, and an echo of "Jarvis" has no greeting, so it can't pass the
-        // wake check on its own.
-        text = await this.transcribeBlob(wav, { prompt: "Jarvis" });
+        // The hint is the name alone, never "Hey Astra": Whisper can echo its prompt,
+        // and a bare name has no greeting so it can't pass the wake check on its own.
+        text = await this.transcribeBlob(wav, { prompt });
       } catch (e) {
         this.opts.onError?.((e as Error)?.message || String(e));
         return;
       }
 
-      // The on-device model also fires on conversation that only sounds close (live
-      // 2026-09-26), and its scores can't tell them apart: genuine wakes on this phone
-      // scored as low as 0.37. So a command counts only if "Hey Jarvis" is in the clip.
-      const clean = commandAfterWake(text);
+      // Confirm the spoken wake phrase in the clip so ambient noise / nearby speech
+      // doesn't trigger a false wake.
+      const clean = commandAfterWake(text, identity);
       if (clean === null) {
-        console.info(`[wake] ignored — no "Hey Jarvis" in the clip: "${text.slice(0, 60)}"`);
+        console.info(
+          `[wake] ignored — no "Hey ${identity === "jarvis" ? "Jarvis" : "Astra"}" in the clip: "${text.slice(0, 60)}"`,
+        );
         return;
       }
       // Drop empty commands and Whisper's stock silence hallucinations ("thank you",
@@ -357,7 +363,7 @@ export class WakeWordListener {
     const key = (this.opts.groqKey || "").trim();
     if (!key) {
       return Promise.reject(
-        new Error("Add a Groq API key to transcribe commands after “Hey Jarvis”."),
+        new Error("Add a Groq API key to transcribe commands after “Hey Astra”."),
       );
     }
     return transcribe(blob, { groqKey: key, ...o });
@@ -407,7 +413,7 @@ let currentSig: string | null = null;
 
 /** Cheap, non-secret signature of the config that would change the engine. */
 function sigOf(opts: WakeWordOpts): string {
-  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""}`;
+  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""} ${opts.wakeIdentity || "both"}`;
   let h = 5381;
   for (let i = 0; i < s.length; i += 1) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return String(h >>> 0);

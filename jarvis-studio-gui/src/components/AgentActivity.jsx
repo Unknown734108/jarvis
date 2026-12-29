@@ -246,7 +246,7 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
         )}
 
         <div className="activity-foot">
-          A task is marked done only after JARVIS has checked the result. Closing this screen
+          A task is marked done only after ASTRA has checked the result. Closing this screen
           doesn&apos;t stop anything; use Stop for that.
         </div>
 

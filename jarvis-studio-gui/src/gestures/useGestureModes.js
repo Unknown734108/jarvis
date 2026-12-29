@@ -310,7 +310,7 @@ export function useGestureModes({
         } else if (context.current.canListen) {
           h.listen?.();
           setMessage("Listening requested.");
-        } else setMessage("Wait for JARVIS to finish, then try listening again.");
+        } else setMessage("Wait for ASTRA to finish, then try listening again.");
         return;
       }
       if (action === "voice.stop") {
@@ -551,7 +551,7 @@ export function useGestureModes({
             throw new Error("Calibration timed out. Keep one well-lit hand still and try again.");
           if (c) {
             if (!visible || context.current.blocked)
-              throw new Error("Keep JARVIS visible and dismiss approvals before calibration.");
+              throw new Error("Keep ASTRA visible and dismiss approvals before calibration.");
             const remaining = Math.max(0, Math.ceil((c.startAt - Date.now()) / 1000));
             const phase = remaining ? "prepare" : "capture";
             setCalibrationProgress((old) =>

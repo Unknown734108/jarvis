@@ -188,7 +188,7 @@ function QuotaPanel() {
           </div>
         )}
         <More>
-          A route is one model on one key. After a rate limit JARVIS rests that route and uses the
+          A route is one model on one key. After a rate limit ASTRA rests that route and uses the
           next one instead of failing. Clearing only helps if you&apos;ve fixed the cause.
         </More>
       </div>
@@ -236,7 +236,7 @@ function RoutingSection({ routing, onRerank }) {
             replaces the computed summary instead of repeating it. */}
         {models.length === 0 && !r.in_progress ? (
           <div className="sp-desc">
-            JARVIS ranks your models once it can see them. Until then it uses its built-in Gemini
+            ASTRA ranks your models once it can see them. Until then it uses its built-in Gemini
             and Groq tiers.
           </div>
         ) : (
@@ -625,7 +625,7 @@ export default function Settings({
           )}
           {imageModelSelected && (
             <Warn>
-              Image models only make images, so saving keeps Auto for chat. Ask JARVIS for an image
+              Image models only make images, so saving keeps Auto for chat. Ask ASTRA for an image
               and it uses this model on its own.
             </Warn>
           )}
@@ -740,8 +740,8 @@ export default function Settings({
             model !== "auto"
               ? `Every request goes to ${model} on ${providerName}.`
               : providerMode === "auto"
-                ? "JARVIS picks the model for each request: a quick one for small talk, a stronger one for real work."
-                : `JARVIS picks the best ${providerName} model for each request.`
+                ? "ASTRA picks the model for each request: a quick one for small talk, a stronger one for real work."
+                : `ASTRA picks the best ${providerName} model for each request.`
           }
         >
           <select
@@ -809,7 +809,7 @@ export default function Settings({
   );
 
   const multiKeyHint =
-    "Free-tier limits count per key. Paste several, one per line, and JARVIS rotates through them.";
+    "Free-tier limits count per key. Paste several, one per line, and ASTRA rotates through them.";
   const keysPage = (
     <>
       <p className="sp-lede">
@@ -832,7 +832,7 @@ export default function Settings({
           <KeyField
             label="Groq"
             configured={sysInfo.has_groq_key}
-            note="Optional. Uses Whisper for “Hey Jarvis” and voice input instead of Chirp. Chat stays on Vertex."
+            note="Optional. Uses Whisper for “Hey Astra” and voice input instead of Chirp. Chat stays on Vertex."
             value={groqKey}
             onChange={setGroqKey}
             placeholder="gsk_…"
@@ -963,7 +963,7 @@ export default function Settings({
         {IS_MOBILE ? (
           <>
             <Toggle
-              label="“Hey Jarvis” wake word"
+              label="“Hey Astra” wake word"
               checked={wakeWordOn}
               onChange={setWakeWordOn}
               hint="Listens on the phone itself. Nothing is sent until it hears the wake word."
@@ -1018,7 +1018,7 @@ export default function Settings({
             </select>
             {tts === "piper" && (
               <div className="sp-desc">
-                Private and unlimited. The 60 MB voice downloads the first time JARVIS speaks.
+                Private and unlimited. The 60 MB voice downloads the first time ASTRA speaks.
               </div>
             )}
             {tts === "elevenlabs" &&
@@ -1101,7 +1101,7 @@ export default function Settings({
           label="Show over other apps"
           checked={ovlEnabled}
           onChange={setOvlEnabled}
-          hint="A small pill above the taskbar shows whether JARVIS is listening or working, with a stop button."
+          hint="A small pill above the taskbar shows whether ASTRA is listening or working, with a stop button."
         />
         {ovlEnabled && (
           <Field label="Hide it in these apps">
@@ -1198,7 +1198,7 @@ export default function Settings({
         label="Let my PC ask this phone to do things"
         checked={pcCommands}
         onChange={setPcCommands}
-        hint="“Set an alarm on my phone”, said at the PC or sent to it on WhatsApp (also from a number you allowed there): alarms, timers, reminders, the flashlight, ringer, Do Not Disturb, volume and music. Never messages or calls anyone, and never reads the phone. JARVIS needs to be open, or recently used, to answer."
+        hint="“Set an alarm on my phone”, said at the PC or sent to it on WhatsApp (also from a number you allowed there): alarms, timers, reminders, the flashlight, ringer, Do Not Disturb, volume and music. Never messages or calls anyone, and never reads the phone. ASTRA needs to be open, or recently used, to answer."
       />
     </Group>
   );
@@ -1209,7 +1209,7 @@ export default function Settings({
     <Group title="WhatsApp on this phone">
       <Field
         label="Answer WhatsApp here"
-        hint="Messages that start with “Jarvis” from the contacts below get an answer through WhatsApp's notification, with nothing opening on screen. With your PC's WhatsApp on too, “when my PC is offline” lets the PC answer while this phone is connected to it."
+        hint="Messages that start with “Astra” (or “Jarvis”) from the contacts below get an answer through WhatsApp's notification, with nothing opening on screen. With your PC's WhatsApp on too, “when my PC is offline” lets the PC answer while this phone is connected to it."
       >
         <select className="sp-input" value={waMode} onChange={(e) => setWaMode(e.target.value)}>
           <option value="off">Off</option>
@@ -1220,7 +1220,7 @@ export default function Settings({
       {waMode !== "off" && (
         <>
           <Field
-            label="Who may command JARVIS"
+            label="Who may command ASTRA"
             hint="Contact names exactly as saved, or numbers, separated by commas. Groups and everyone else are ignored."
           >
             <textarea
@@ -1234,7 +1234,7 @@ export default function Settings({
           </Field>
           {sysInfo.wa_access === false && (
             <div className="sp-field">
-              <Warn>JARVIS needs notification access to see WhatsApp messages.</Warn>
+              <Warn>ASTRA needs notification access to see WhatsApp messages.</Warn>
               <button
                 type="button"
                 className="sp-btn"
@@ -1245,13 +1245,13 @@ export default function Settings({
             </div>
           )}
           <div className="sp-field">
-            <More label="Talking to JARVIS from your own WhatsApp">
+            <More label="Talking to ASTRA from your own WhatsApp">
               WhatsApp never notifies you about your own messages, so your “Message yourself” chat
-              can&apos;t reach JARVIS on this phone (the PC&apos;s linked WhatsApp can). To chat
-              with it here, give JARVIS its own number — WhatsApp Business with a second number on
-              this phone works — and list your main number above. JARVIS answers only while Android
+              can&apos;t reach ASTRA on this phone (the PC&apos;s linked WhatsApp can). To chat
+              with it here, give ASTRA its own number — WhatsApp Business with a second number on
+              this phone works — and list your main number above. ASTRA answers only while Android
               lets it run: when it has been in the background a while, a “tap to run” notification
-              appears instead, and opening JARVIS answers it. It can set alarms, timers and
+              appears instead, and opening ASTRA answers it. It can set alarms, timers and
               reminders, flip the phone&apos;s switches, play music and look things up — it never
               messages anyone else or reads your phone.
             </More>
@@ -1273,11 +1273,11 @@ export default function Settings({
           // dialog would lose that race.
           if (on) void requestCalendarPermission();
         }}
-        hint="Items show up in Google Calendar and on your other devices. Turn off to keep the agenda inside JARVIS."
+        hint="Items show up in Google Calendar and on your other devices. Turn off to keep the agenda inside ASTRA."
       />
       <div className="sp-field">
         <More label="If you decline calendar permission">
-          JARVIS opens the calendar&apos;s own new-event screen instead, so you can still add the
+          ASTRA opens the calendar&apos;s own new-event screen instead, so you can still add the
           item yourself.
         </More>
       </div>
@@ -1290,7 +1290,7 @@ export default function Settings({
         <span className="sp-label">Folder</span>
         <span className="sp-value sp-mono">{grantedFolder ? grantedFolder.name : "None"}</span>
       </div>
-      <Field hint="JARVIS can list this folder and read the text files in it. It can never write, move or delete anything.">
+      <Field hint="ASTRA can list this folder and read the text files in it. It can never write, move or delete anything.">
         <button type="button" className="sp-btn" onClick={chooseFolder}>
           {grantedFolder ? "Change folder" : "Choose folder"}
         </button>
@@ -1298,24 +1298,24 @@ export default function Settings({
     </Group>
   ) : (
     <>
-      <Group title="Where JARVIS saves things">
+      <Group title="Where ASTRA saves things">
         <Field hint="Images, recordings and documents go into subfolders here.">
           <input
             type="text"
             className="sp-input sp-mono"
             value={storageDir}
             onChange={(e) => setStorageDir(e.target.value)}
-            placeholder="C:\Users\you\Jarvis"
+            placeholder="C:\Users\you\ASTRA"
             spellCheck={false}
           />
         </Field>
       </Group>
-      <Group title="Folders JARVIS can read">
+      <Group title="Folders ASTRA can read">
         <Field hint="It can list these and read files inside, asking you each time. It can never run, write, move or delete anything.">
           <div className="dirlist">
             {dirs.length === 0 && (
               <StateMessage variant="empty" icon="folder" title="No folders yet">
-                Add one to let JARVIS read files from it.
+                Add one to let ASTRA read files from it.
               </StateMessage>
             )}
             {dirs.map((d) => (
@@ -1547,7 +1547,7 @@ export default function Settings({
         id: "models",
         title: "Intelligence",
         icon: "spark",
-        desc: "Where JARVIS thinks, and with which model.",
+        desc: "Where ASTRA thinks, and with which model.",
         words: "model provider llm vertex gemini groq auto level",
         value: model !== "auto" ? model : PROVIDER_NAME[providerMode] || providerMode,
         tone: "on",
@@ -1595,7 +1595,7 @@ export default function Settings({
         id: "voice",
         title: "Voice",
         icon: "volume",
-        desc: "How JARVIS sounds, wakes up and speaks up on its own.",
+        desc: "How ASTRA sounds, wakes up and speaks up on its own.",
         words: "wake word speech tts hey jarvis",
         value: IS_MOBILE
           ? wakeWordOn
@@ -1609,7 +1609,7 @@ export default function Settings({
         id: "gestures",
         title: "Gestures",
         icon: "camera",
-        desc: "Control JARVIS with your hands. Try a pose, practice and choose its action.",
+        desc: "Control ASTRA with your hands. Try a pose, practice and choose its action.",
         words: "hand gesture camera practice motion hands free recognition poses",
         value: gestureControls.status.running ? "Camera on" : "Camera off",
         tone: gestureControls.status.running ? "on" : "off",
@@ -1683,7 +1683,7 @@ export default function Settings({
         id: "files",
         title: "Files",
         icon: "folder",
-        desc: "Where JARVIS keeps files, and what it may read.",
+        desc: "Where ASTRA keeps files, and what it may read.",
         words: "storage folder documents",
         value: IS_MOBILE
           ? grantedFolder?.name || "No folder"

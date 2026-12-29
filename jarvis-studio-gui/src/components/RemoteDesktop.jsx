@@ -435,7 +435,7 @@ export default function RemoteDesktop({
         </span>
         <button
           onClick={onStop}
-          title="Stop JARVIS immediately — cancels any running task and disarms control"
+          title="Stop ASTRA immediately — cancels any running task and disarms control"
           style={{
             marginLeft: 10,
             padding: "6px 12px",
@@ -542,7 +542,7 @@ export default function RemoteDesktop({
       >
         <button
           onClick={onTriggerListen}
-          title={listening ? "Listening… tap to stop" : "Speak a command to JARVIS"}
+          title={listening ? "Listening… tap to stop" : "Speak a command to ASTRA"}
           style={{
             width: 36,
             height: 36,
@@ -562,7 +562,7 @@ export default function RemoteDesktop({
           onKeyDown={(e) => {
             if (e.key === "Enter") submitCommand();
           }}
-          placeholder={thinking ? "JARVIS is working on it…" : "Tell JARVIS what to do on this PC…"}
+          placeholder={thinking ? "ASTRA is working on it…" : "Tell ASTRA what to do on this PC…"}
           disabled={thinking}
           style={{
             flex: 1,

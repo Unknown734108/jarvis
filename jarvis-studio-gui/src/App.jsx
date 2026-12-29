@@ -64,11 +64,11 @@ function ClarifyPrompt({ request, onRespond }) {
   const submit = () => onRespond(request.id, answer.trim(), request.taskId);
   return (
     <div className="perm-overlay">
-      <div className="perm-dialog" role="alertdialog" aria-label="JARVIS needs your input">
+      <div className="perm-dialog" role="alertdialog" aria-label="ASTRA needs your input">
         <div className="perm-icon">
           <Icon name="help" size={26} />
         </div>
-        <div className="perm-kicker">JARVIS needs an answer</div>
+        <div className="perm-kicker">ASTRA needs an answer</div>
         <div className="perm-desc">{request.question}</div>
         <input
           className="clarify-input"
@@ -246,7 +246,7 @@ export default function App() {
           tv: {
             ready: Boolean(tvConfig?.host),
             detail: tvConfig?.host
-              ? "Uses your paired TV. Keep JARVIS visible."
+              ? "Uses your paired TV. Keep ASTRA visible."
               : "Pair your TV before using playback gestures.",
             setupLabel: "Connect a TV",
             setup: () => {
@@ -644,13 +644,13 @@ export default function App() {
         },
         { keywords: "chat reset clear fresh" },
       ),
-      cmd("memory", "Menus", "Memory — what JARVIS knows", "memory", () => setMemoryOpen(true), {
+      cmd("memory", "Menus", "Memory — what ASTRA knows", "memory", () => setMemoryOpen(true), {
         keywords: "facts playbooks remember forget saved chats",
       }),
       cmd("skills", "Menus", "Skills", "skills", () => setSkillsOpen(true), {
         keywords: "qr clipboard tools",
       }),
-      cmd("caps", "Menus", "What can JARVIS do?", "caps", () => setCapsOpen(true), {
+      cmd("caps", "Menus", "What can ASTRA do?", "caps", () => setCapsOpen(true), {
         keywords: "capabilities help features",
       }),
       cmd("activity", "Menus", "Tasks", "activity", () => setActivityOpen(true), {
@@ -701,13 +701,13 @@ export default function App() {
         cmd(
           `agent-${a.id}`,
           "Assistant",
-          a.id === "auto" ? "Agents: let JARVIS pick (Auto)" : `Agents: use the ${a.name} agent`,
+          a.id === "auto" ? "Agents: let ASTRA pick (Auto)" : `Agents: use the ${a.name} agent`,
           "route",
           () => {
             pickAgent(a.id);
             notify(
               a.id === "auto"
-                ? "Auto: JARVIS picks the agents"
+                ? "Auto: ASTRA picks the agents"
                 : `${agentById(a.id).name} agent: your requests go to it`,
             );
           },
@@ -726,7 +726,7 @@ export default function App() {
       cmd(
         "mute",
         "Voice",
-        muted ? "Unmute JARVIS" : "Mute JARVIS (text only)",
+        muted ? "Unmute ASTRA" : "Mute ASTRA (text only)",
         muted ? "volume" : "mute",
         () => setMute(!muted),
         { keywords: "sound silence voice", state: muted ? "Muted" : null },
@@ -839,8 +839,8 @@ export default function App() {
         {/* Persistent mute toggle: keeps speech off (text still shows) until untoggled */}
         <button
           className={`hud-fixed-btn ${muted ? "hud-fixed-btn--muted" : ""}`}
-          aria-label={muted ? "Unmute JARVIS" : "Mute JARVIS (text only)"}
-          title={muted ? "Muted: replies show as text. Tap to unmute" : "Mute JARVIS (text only)"}
+          aria-label={muted ? "Unmute ASTRA" : "Mute ASTRA (text only)"}
+          title={muted ? "Muted: replies show as text. Tap to unmute" : "Mute ASTRA (text only)"}
           aria-pressed={muted}
           onClick={() => setMute(!muted)}
         >
@@ -868,11 +868,11 @@ export default function App() {
         {browserState.available && (
           <button
             className={`hud-fixed-btn ${browserState.open ? "hud-fixed-btn--armed" : ""}`}
-            aria-label="JARVIS's web browser"
+            aria-label="ASTRA's web browser"
             title={
               browserState.open
-                ? "JARVIS's browser is open — tap to close it"
-                : "Open JARVIS's web browser"
+                ? "ASTRA's browser is open — tap to close it"
+                : "Open ASTRA's web browser"
             }
             aria-pressed={browserState.open}
             onClick={() => setBrowserOpen(!browserState.open)}
@@ -1023,7 +1023,7 @@ export default function App() {
           {controlState.armed && (
             <div className="hud-armed-banner hud-armed-banner--control">
               <span className="hud-armed-dot" />
-              <span>⌨ JARVIS IS CONTROLLING YOUR MOUSE &amp; KEYBOARD</span>
+              <span>⌨ ASTRA IS CONTROLLING YOUR MOUSE &amp; KEYBOARD</span>
               <button className="hud-armed-disarm hud-armed-disarm--stop" onClick={stopControl}>
                 STOP
               </button>
@@ -1245,7 +1245,7 @@ export default function App() {
             </div>
             <div className="perm-kicker">Needs your approval</div>
             <div className="perm-desc">
-              JARVIS wants to <strong>{permissionRequest.description}</strong>.
+              ASTRA wants to <strong>{permissionRequest.description}</strong>.
             </div>
             {/* The v2 protocol accepts an exact signed approval from the task's
                 own source device (aura main.py handle_task_approval), verified
@@ -1291,7 +1291,7 @@ export default function App() {
               {phoneApproval.risk === "R3" ? "Critical action" : "Confirm this action"}
             </div>
             <div className="perm-desc">
-              JARVIS wants to <strong>{phoneApproval.reason}</strong>.
+              ASTRA wants to <strong>{phoneApproval.reason}</strong>.
             </div>
             <div className="perm-sub">
               {phoneApproval.risk === "R3"

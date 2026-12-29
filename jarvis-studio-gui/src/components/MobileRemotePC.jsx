@@ -81,7 +81,7 @@ export default function MobileRemotePC({
       parsed = JSON.parse(text);
     } catch {
       setScanError(
-        "That QR code isn't a JARVIS pairing code — try the one shown in the JARVIS window.",
+        "That QR code isn't an ASTRA pairing code — try the one shown in the ASTRA window.",
       );
       return;
     }
@@ -235,7 +235,7 @@ export default function MobileRemotePC({
                   ? "Scan a fresh pairing code to reconnect this phone."
                   : online
                     ? "Confirm on this phone when asked. Progress and the result appear in chat."
-                    : "JARVIS will try to reconnect before sending. Keep the PC and Tailscale on."
+                    : "ASTRA will try to reconnect before sending. Keep the PC and Tailscale on."
               }
             >
               <form onSubmit={(event) => {
@@ -263,7 +263,7 @@ export default function MobileRemotePC({
           <ActionRow
             icon="camera"
             title={paired ? "Scan a new pairing code" : "Scan the code on your PC"}
-            desc="On the PC: JARVIS, Settings, Remote Access."
+            desc="On the PC: ASTRA, Settings, Remote Access."
             onClick={() => {
               setScanError("");
               setScanning(true);
@@ -277,7 +277,7 @@ export default function MobileRemotePC({
           <div className="sp-field">
             <More label="How pairing works">
               The code carries the PC&apos;s address and an expiring identity challenge, never a
-              password. When Tailscale is set up it includes that address too, so JARVIS reaches the
+              password. When Tailscale is set up it includes that address too, so ASTRA reaches the
               PC from any network. Keep Tailscale connected on both devices.
               {paired && pcConfig.hostFingerprint && (
                 <> This PC&apos;s identity: {pcConfig.hostFingerprint.slice(0, 24)}…</>
@@ -310,7 +310,7 @@ export default function MobileRemotePC({
           </div>
           <Field
             label="TV's IP address"
-            hint="On the TV: Settings, Network shows it. Two routers at home? Add the TV's Tailscale address after a comma; JARVIS uses whichever answers."
+            hint="On the TV: Settings, Network shows it. Two routers at home? Add the TV's Tailscale address after a comma; ASTRA uses whichever answers."
           >
             <div className="sp-inline">
               <input

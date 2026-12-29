@@ -21,7 +21,7 @@ export default function MobileQuickControls({
     { label: "Tasks", icon: "activity", run: onTasks, active: taskActive },
     {
       label: muted ? "Unmute" : "Sound",
-      name: muted ? "Unmute JARVIS" : "Mute JARVIS (text only)",
+      name: muted ? "Unmute ASTRA" : "Mute ASTRA (text only)",
       icon: muted ? "mute" : "volume",
       run: onMute,
       pressed: muted,

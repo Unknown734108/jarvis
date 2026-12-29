@@ -477,7 +477,7 @@ export function AgendaWidget({ items, open, onToggle, runAction }) {
       <div className="ag">
         {list.length === 0 && editing !== "new" && (
           <div className="wd-empty">
-            Nothing scheduled today. Ask JARVIS to remind you and it shows up here.
+            Nothing scheduled today. Ask ASTRA to remind you and it shows up here.
           </div>
         )}
         {list.map((it, i) =>
@@ -774,7 +774,7 @@ export function LogWidget({ commands = [], onClear, open, onToggle }) {
     >
       <div className="log" ref={bodyRef}>
         {commands.length === 0 && (
-          <div className="wd-empty">Every action JARVIS takes for you shows up here.</div>
+          <div className="wd-empty">Every action ASTRA takes for you shows up here.</div>
         )}
         {commands.slice(-40).map((c, i) => (
           <div key={i} className={`log-row${c.ok === false ? " is-err" : ""}`}>
@@ -991,7 +991,7 @@ function RoutineForm({ routine, onSaved, onCancel }) {
       />
       {home ? (
         <p className="rt-note">
-          When the phone joins your home Wi-Fi you get a notification; tap it and JARVIS runs this.
+          When the phone joins your home Wi-Fi you get a notification; tap it and ASTRA runs this.
           Home is the Wi-Fi where your TV or PC answers.
         </p>
       ) : (
@@ -1163,7 +1163,7 @@ export function RoutinesWidget({ status, runAction, onSend }) {
           })}
           {editing === true && <RoutineForm onSaved={saved} onCancel={cancel} />}
           <p className="rt-note">
-            Run one by saying its name. At its time a timed one runs if JARVIS is open, and
+            Run one by saying its name. At its time a timed one runs if ASTRA is open, and
             otherwise posts a notification: tap it to run.
           </p>
         </div>

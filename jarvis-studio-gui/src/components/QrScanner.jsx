@@ -78,7 +78,7 @@ export default function QrScanner({ onResult, onCancel }) {
         rafRef.current = requestAnimationFrame(scanLoop);
       } catch (e) {
         setError(
-          "Couldn't open the camera — check JARVIS has camera permission in Android Settings, or enter the details manually instead. (" +
+          "Couldn't open the camera — check ASTRA has camera permission in Android Settings, or enter the details manually instead. (" +
             (e?.message || e) +
             ")",
         );
@@ -159,7 +159,7 @@ export default function QrScanner({ onResult, onCancel }) {
       </div>
 
       <div style={{ padding: 16, color: "#9fb2c8", fontSize: 13, textAlign: "center" }}>
-        Point your camera at the code shown in the JARVIS window on your PC.
+        Point your camera at the code shown in the ASTRA window on your PC.
       </div>
     </div>
   );

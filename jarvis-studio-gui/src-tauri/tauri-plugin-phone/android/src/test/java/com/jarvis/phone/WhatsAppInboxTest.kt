@@ -10,12 +10,15 @@ class WhatsAppInboxTest {
 
     @Test
     fun aCommandStartsWithTheNameAndLosesIt() {
+        assertEquals("set a timer for 10 minutes", WhatsAppInbox.addressed("Astra, set a timer for 10 minutes"))
+        assertEquals("what's the weather?", WhatsAppInbox.addressed("hey ASTRA what's the weather?"))
+        assertEquals("", WhatsAppInbox.addressed("Astra!"))
         assertEquals("set a timer for 10 minutes", WhatsAppInbox.addressed("Jarvis, set a timer for 10 minutes"))
         assertEquals("what's the weather?", WhatsAppInbox.addressed("hey JARVIS what's the weather?"))
         assertEquals("", WhatsAppInbox.addressed("Jarvis!"))
         assertNull(WhatsAppInbox.addressed("dinner at 8? ask jarvis"))
         assertNull(WhatsAppInbox.addressed("Jarvisa is my cat"))
-        assertNull(WhatsAppInbox.addressed("🤖 Alarm set for 07:00."))       // JARVIS's own reply
+        assertNull(WhatsAppInbox.addressed("🤖 Alarm set for 07:00."))       // ASTRA's own reply
     }
 
     @Test

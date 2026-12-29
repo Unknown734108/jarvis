@@ -129,15 +129,19 @@ class WakeWordManager(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
             ) { "RECORD_AUDIO permission is required for wake word detection" }
-            // openWakeWord loads model files from the APK's ASSETS via AssetManager.open()
-            // — NOT from the filesystem. So the path must be the asset-relative NAME;
-            // hey_jarvis.onnx (plus melspectrogram.onnx / embedding_model.onnx) ship in
-            // src/main/assets. Passing an absolute /data/... path threw FileNotFoundException
-            // and was the long-standing reason "Hey Jarvis" never listened on-device.
-            android.util.Log.i(TAG, "loading hey_jarvis.onnx")
-            val r = OnnxModelRunner(context.applicationContext.assets, "hey_jarvis.onnx")
+            // Prefer an optional hey_astra.onnx asset when bundled; otherwise fall back
+            // to the existing bundled hey_jarvis.onnx acoustic model (plus melspectrogram.onnx
+            // and embedding_model.onnx in src/main/assets).
+            val assets = context.applicationContext.assets
+            val wakeAsset = if (assets.list("")?.contains("hey_astra.onnx") == true) {
+                "hey_astra.onnx"
+            } else {
+                "hey_jarvis.onnx"
+            }
+            android.util.Log.i(TAG, "loading $wakeAsset")
+            val r = OnnxModelRunner(assets, wakeAsset)
             runner = r
-            val p = AudioProcessor(context.applicationContext.assets, r)
+            val p = AudioProcessor(assets, r)
             processor = p
             job = scope.launch {
                 var lastFire = 0L

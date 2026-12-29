@@ -15,7 +15,7 @@ export default function GestureGuide({ controls, target, onPractice, onMap, onTe
       </div>
       <p className="gesture-muted">
         Use the built-in hand shapes straight away. Calibration is only needed when you want to
-        teach JARVIS a different hand shape.
+        teach ASTRA a different hand shape.
       </p>
       <ol className="gesture-guide-steps">
         <li>
@@ -27,7 +27,7 @@ export default function GestureGuide({ controls, target, onPractice, onMap, onTe
                 ? "Rest your phone upright on a stand and face its front camera. "
                 : "Face your webcam. "}
               Start about an arm’s length away. Show one whole hand, including your wrist, with
-              light falling on your fingers. Keep JARVIS open and the screen unlocked.
+              light falling on your fingers. Keep ASTRA open and the screen unlocked.
             </p>
           </div>
         </li>
@@ -78,7 +78,7 @@ export default function GestureGuide({ controls, target, onPractice, onMap, onTe
             {phone && (
               <p>
                 Phone controls sound, flashlight and brightness without a PC. Music controls a
-                player you have already started. Keep JARVIS visible; hand commands pause when you
+                player you have already started. Keep ASTRA visible; hand commands pause when you
                 switch to another app. Brightness may ask for Android’s “Modify system settings”
                 permission. Return here after allowing it and try again.
               </p>

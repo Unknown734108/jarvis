@@ -23,7 +23,7 @@ export default function EcosystemHealth({
     const value = await readEcosystemHealth();
     setNative(value);
     if (!value?.ok)
-      setMessage("Native health is unavailable. Reopen JARVIS on the phone and refresh.");
+      setMessage("Native health is unavailable. Reopen ASTRA on the phone and refresh.");
   }, []);
   useEffect(() => {
     let disposed = false;

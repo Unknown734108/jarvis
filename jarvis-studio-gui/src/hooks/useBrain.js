@@ -470,7 +470,7 @@ export function useBrain() {
       .then((current) => checkForUpdate(current, Date.now(), stored.updateChannel === "beta" ? "beta" : "stable"))
       .then((update) => {
         if (cancelled || !update) return;
-        pushWarning(`JARVIS ${update.version} is available.`, {
+        pushWarning(`ASTRA ${update.version} is available.`, {
           label: "Get it",
           run: () => void invoke("plugin:phone|open_url", { url: update.url }).catch(() => {}),
         });
@@ -1977,7 +1977,7 @@ export function useBrain() {
       kv.set(SHARE_KEY, key);
       const link = parseLink(share.text);
       if (!link) {
-        pushWarning("Shared with JARVIS: only a YouTube or Netflix link can be played on the TV.");
+        pushWarning("Shared with ASTRA: only a YouTube or Netflix link can be played on the TV.");
       } else if (!tvSetUp) {
         pushWarning("Set up your TV under Remote PC & TV to play shared links on it.");
       } else {
@@ -2368,7 +2368,7 @@ export function useBrain() {
         promptPermission: userInteractedRef.current && !taskCenterActive,
         onNeedsPermission: () =>
           pushWarning(
-            "Opening a system setting so JARVIS can show a STOP button over other apps — turn on “Draw over other apps”, then it'll appear whenever JARVIS is speaking or busy.",
+            "Opening a system setting so ASTRA can show a STOP button over other apps — turn on “Draw over other apps”, then it'll appear whenever ASTRA is speaking or busy.",
           ),
       },
     );
@@ -2511,12 +2511,13 @@ export function useBrain() {
               void sendMessage(text);
             },
             onError: (msg) => pushWarning(`Wake word: ${msg}`),
-            onFatal: (msg) => pushWarning(`“Hey Jarvis” stopped: ${msg}`),
+            wakeIdentity: stored.wakePhrase || "both",
+            onFatal: (msg) => pushWarning(`“Hey Astra” stopped: ${msg}`),
           }
         : null;
     syncWakeWord(wanted);
     return undefined; // singleton owns lifecycle across re-renders — no teardown here
-  }, [alwaysOn, stored.groqKey, stored.vertexSaJson, sendMessage, pushWarning]);
+  }, [alwaysOn, stored.groqKey, stored.vertexSaJson, stored.wakePhrase, sendMessage, pushWarning]);
 
   // Speak a line via ElevenLabs when selected and configured, falling back to device TTS.
   // Used by the greeting + anywhere we talk outside the sendMessage flow.
@@ -2539,7 +2540,7 @@ export function useBrain() {
     greetedRef.current = true;
     const hour = new Date().getHours();
     const part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-    const text = `${part}, sir. JARVIS online and at your service. How can I help?`;
+    const text = `${part}. ASTRA online and at your service. How can I help?`;
     setMessages((prev) =>
       prev.length ? prev : [{ role: "jarvis", text, actions: [], finalized: true, id: uid() }],
     );
