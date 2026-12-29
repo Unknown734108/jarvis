@@ -836,6 +836,12 @@ pub struct NotificationActionRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CallActionRequest {
+    /// status | answer | reject | request_permissions
+    pub action: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClockActionRequest {
     /// alarm | timer | show_alarms | show_timers | dismiss_timer
     pub action: String,

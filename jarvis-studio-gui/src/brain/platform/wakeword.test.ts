@@ -106,6 +106,15 @@ describe("commandAfterWake", () => {
     expect(commandAfterWake("Jarvis can send messages")).toBeNull();
     expect(commandAfterWake("Travis is on the phone")).toBeNull();
   });
+
+  it("supports configurable 'astra' and 'both' wake-phrase identities", () => {
+    expect(commandAfterWake("Hey Astra, open Spotify.", "astra")).toBe("open Spotify.");
+    expect(commandAfterWake("Okay Astra what time is it", "both")).toBe("what time is it");
+    expect(commandAfterWake("Hey Jarvis, pause", "both")).toBe("pause");
+    expect(commandAfterWake("Astra is cool", "astra")).toBeNull();
+    expect(heardWakePhrase("Hey Astra", "jarvis")).toBe(false);
+    expect(heardWakePhrase("Hey Astra", "astra")).toBe(true);
+  });
 });
 
 describe("wake sensitivity settings", () => {

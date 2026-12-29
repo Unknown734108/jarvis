@@ -61,6 +61,11 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- ASTRA Direct Connect (DirectConnectManager.kt): optional, requested on demand.
+         READ_PHONE_STATE enables call-state detection and Telecom-verified outgoing calls.
+         ANSWER_PHONE_CALLS enables user-confirmed answer/reject on Android 8+/9+. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"

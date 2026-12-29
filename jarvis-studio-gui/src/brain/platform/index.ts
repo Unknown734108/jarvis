@@ -141,6 +141,8 @@ export interface DirectControl {
   /** A phone call, or a WhatsApp voice/video call when `target.app` is "whatsapp". */
   call(target: ContactTarget, video?: boolean): Promise<ToolResult>;
   readNotifications(app: string, from: string): Promise<ToolResult>;
+  /** ASTRA Direct Connect: same-device call state, answer/reject, and permissions. */
+  callAction?(action: import("../directConnect").DirectConnectAction): Promise<ToolResult>;
 }
 
 export interface Platform {
@@ -688,6 +690,11 @@ export const androidPlatform: Platform = {
       });
       if (!res?.ok) return toResult(res);
       return { ok: true, summary: formatNotifications(res.items ?? []) };
+    },
+    async callAction(action) {
+      const { toCallToolResult } = await import("../directConnect");
+      const res = await phoneJson<Record<string, unknown>>("call_action", { action });
+      return toCallToolResult(res as Parameters<typeof toCallToolResult>[0]);
     },
   },
   openAccessibilitySettings: () => phoneInvoke("open_accessibility_settings"),

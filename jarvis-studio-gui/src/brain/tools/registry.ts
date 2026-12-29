@@ -281,6 +281,20 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
       },
     ),
     fn(
+      "direct_connect",
+      "ASTRA Direct Connect: check same-device call status, answer an incoming ringing call, " +
+        "reject/end a call, or request calling permissions. Does not record call audio.",
+      {
+        action: str("Which Direct Connect action.", [
+          "status",
+          "answer",
+          "reject",
+          "request_permissions",
+        ]),
+      },
+      ["action"],
+    ),
+    fn(
       "open_saved_file",
       "Open a file JARVIS saved (recording, screenshot, QR…).",
       { name: str("Which saved file.") },
@@ -639,6 +653,7 @@ const SPEC: Record<string, (a: Record<string, unknown>) => ActionSpec> = {
   navigate_to: (a) => ({ type: "navigate", destination: a.destination ?? "", mode: a.mode ?? "" }),
   play_media: (a) => ({ type: "play_media", query: a.query ?? "", app: a.app ?? "" }),
   read_notifications: (a) => ({ type: "notifications", app: a.app ?? "", from: a.from ?? "" }),
+  direct_connect: (a) => ({ type: "call_action", action: a.action ?? "status" }),
   open_saved_file: (a) => ({ type: "open_file", target: a.name ?? "" }),
   make_qr_code: (a) => ({ type: "qr_code", text: a.text ?? "" }),
   generate_image: (a) => ({ type: "generate_image", prompt: a.prompt ?? "" }),

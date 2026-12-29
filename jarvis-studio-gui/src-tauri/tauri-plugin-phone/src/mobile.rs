@@ -113,6 +113,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");
+    mobile_command!(call_action(payload: CallActionRequest) -> serde_json::Value, "callAction");
     mobile_command!(identity_info() -> IdentityInfoResponse, "identityInfo");
     mobile_command!(identity_sign_auth(payload: IdentityAuthRequest) -> IdentitySignedResponse, "identitySignAuth");
     mobile_command!(identity_sign_envelope(payload: IdentityEnvelopeRequest) -> IdentitySignedResponse, "identitySignEnvelope");

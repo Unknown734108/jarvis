@@ -15,17 +15,33 @@ import { transcribe, isNoiseTranscript } from "./stt";
 import { inTauri } from "../tools/httpClient";
 import { base64ToBytes } from "../tools/base64";
 
-const WAKE = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?j[ae][rv]+i[s5]\b/i;
+export type WakeIdentity = "jarvis" | "astra" | "both";
+
+const WAKE_JARVIS = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?j[ae][rv]+i[s5]\b/i;
+const WAKE_ASTRA = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?a[sz]tr[ae]\b/i;
 
 /** "Hey Jarvis" the way a recogniser writes it: a greeting, then the name. Whisper also
  *  spells the name Jervis, Javis or Travis, and hears "Hey" as "Kay" or "A." (live
  *  2026-09-27). A bare "Jarvis" doesn't count — "my Jarvis app" is someone talking ABOUT
  *  JARVIS, which is how the 2026-09-26 false wake started. */
-const WAKE_PHRASE =
+const WAKE_PHRASE_JARVIS =
   /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)(?:j|ch|tr)[ae]r?v[aeiu]s\b/i;
 
-export function heardWakePhrase(text: string): boolean {
-  return WAKE_PHRASE.test(text);
+/** "Hey Astra" / "Astra" wake phrase pattern for transcript verification and future
+ *  `hey_astra.onnx` model pairing. Note: bundled offline ONNX is still `hey_jarvis.onnx`. */
+const WAKE_PHRASE_ASTRA =
+  /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)a[sz]tr[ae]\b/i;
+
+function wakeRegexFor(identity: WakeIdentity): RegExp {
+  if (identity === "astra") return WAKE_PHRASE_ASTRA;
+  if (identity === "both") {
+    return new RegExp(`(?:${WAKE_PHRASE_JARVIS.source})|(?:${WAKE_PHRASE_ASTRA.source})`, "i");
+  }
+  return WAKE_PHRASE_JARVIS;
+}
+
+export function heardWakePhrase(text: string, identity: WakeIdentity = "jarvis"): boolean {
+  return wakeRegexFor(identity).test(text);
 }
 
 // How long to wait for the clip: the native capture's 10 s ceiling plus slack.
@@ -56,19 +72,26 @@ export async function setWakeSensitivity(level: number): Promise<void> {
   }
 }
 
-function stripWake(text: string): string {
+function stripWake(text: string, identity: WakeIdentity = "jarvis"): string {
+  const re =
+    identity === "astra"
+      ? WAKE_ASTRA
+      : identity === "both"
+        ? new RegExp(`(?:${WAKE_JARVIS.source})|(?:${WAKE_ASTRA.source})`, "i")
+        : WAKE_JARVIS;
   return text
-    .replace(WAKE, "")
+    .replace(re, "")
     .replace(/^[\s,.:;!?-]+/, "")
     .trim();
 }
 
-/** The command in a clip's transcript: what follows its LAST "Hey Jarvis" (the pre-roll
+/** The command in a clip's transcript: what follows its LAST wake phrase (the pre-roll
  *  can hold talk from before it). null when no wake phrase was heard — a false wake. */
-export function commandAfterWake(text: string): string | null {
+export function commandAfterWake(text: string, identity: WakeIdentity = "jarvis"): string | null {
+  const re = wakeRegexFor(identity);
   let end = -1;
-  for (const m of text.matchAll(new RegExp(WAKE_PHRASE.source, "gi"))) end = m.index + m[0].length;
-  return end < 0 ? null : stripWake(text.slice(end));
+  for (const m of text.matchAll(new RegExp(re.source, "gi"))) end = m.index + m[0].length;
+  return end < 0 ? null : stripWake(text.slice(end), identity);
 }
 
 export interface WakeWordOpts {

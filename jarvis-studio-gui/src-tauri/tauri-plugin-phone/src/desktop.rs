@@ -264,6 +264,9 @@ impl<R: Runtime> Phone<R> {
     pub fn notification_action(&self, _p: NotificationActionRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "On-phone control is only available on Android.", "code": "not_on_device" }))
     }
+    pub fn call_action(&self, _p: CallActionRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Direct Connect calling is only available on Android.", "code": "not_on_device" }))
+    }
     pub fn identity_info(&self) -> crate::Result<IdentityInfoResponse> {
         Ok(IdentityInfoResponse {
             ok: false,

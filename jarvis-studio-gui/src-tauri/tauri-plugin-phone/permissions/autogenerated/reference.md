@@ -78,6 +78,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
+- `allow-call-action`
 
 ## Permission Table
 
@@ -162,6 +163,32 @@ Enables the calendar_action command without any pre-configured scope.
 <td>
 
 Denies the calendar_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-call-action`
+
+</td>
+<td>
+
+Enables the call_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-call-action`
+
+</td>
+<td>
+
+Denies the call_action command without any pre-configured scope.
 
 </td>
 </tr>

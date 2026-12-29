@@ -722,11 +722,28 @@ internal object DirectActions {
     }
 
     private fun call(act: Activity, name: String, number: String): JSObject {
-        if (number.isBlank()) return res(false, "I don't have a phone number for $name.", "not_found")
-        val tel = Uri.fromParts("tel", number, null)
+        val cleanPhone = DirectConnectCore.normalizeNumber(number)
+        if (cleanPhone.isBlank()) return res(false, "I don't have a phone number for $name.", "not_found")
+        val tel = Uri.fromParts("tel", cleanPhone, null)
         if (granted(act, android.Manifest.permission.CALL_PHONE)) {
-            return if (open(act, Intent(Intent.ACTION_CALL, tel))) res(true, "Calling $name.")
-            else res(false, "The phone app wouldn't start the call.")
+            val wasAlreadyInCall = DirectConnectManager.isCallInProgress(act)
+            if (!open(act, Intent(Intent.ACTION_CALL, tel))) {
+                return res(false, "The phone app wouldn't start the call.")
+            }
+            // Telecom verification boundary adapted from OpenDroid CallFlowVerifier (Apache-2.0):
+            // never report a call as started merely because startActivity did not throw.
+            if (!granted(act, android.Manifest.permission.READ_PHONE_STATE)) {
+                return res(
+                    false,
+                    "I sent the call request for $name, but need Phone state permission to confirm it connected.",
+                    "unverified",
+                )
+            }
+            return if (DirectConnectManager.awaitNewCallStarted(act, wasAlreadyInCall)) {
+                res(true, "Calling $name (confirmed in Telecom).")
+            } else {
+                res(false, "I opened the call for $name, but Telecom did not confirm it started.", "unverified")
+            }
         }
         if (askOnce(act, android.Manifest.permission.CALL_PHONE, 112)) {
             return res(false, "I need permission to place calls. Allow Phone for JARVIS, then ask again.", "needs_permission")

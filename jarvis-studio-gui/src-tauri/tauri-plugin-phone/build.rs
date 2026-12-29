@@ -77,6 +77,7 @@ const COMMANDS: &[&str] = &[
     "device_action",
     "comm_action",
     "notification_action",
+    "call_action",
 ];
 
 fn main() {

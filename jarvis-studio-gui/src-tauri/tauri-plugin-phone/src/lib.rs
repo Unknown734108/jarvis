@@ -115,6 +115,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::device_action,
             commands::comm_action,
             commands::notification_action,
+            commands::call_action,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

@@ -372,6 +372,12 @@ internal class NotificationActionArgs {
     var from: String = ""
 }
 
+@InvokeArg
+internal class CallActionArgs {
+    /** status | answer | reject | request_permissions */
+    var action: String = "status"
+}
+
 /** Boundary validation for durable journal content.
  *
  * Room intentionally has no screenshot/blob/evidence-text column. Structured values
@@ -2398,6 +2404,12 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun notificationAction(invoke: Invoke) {
         val args = invoke.parseArgs(NotificationActionArgs::class.java)
         autonomyScope.launch { invoke.resolve(DirectActions.notifications(activity, args)) }
+    }
+
+    @Command
+    fun callAction(invoke: Invoke) {
+        val args = invoke.parseArgs(CallActionArgs::class.java)
+        autonomyScope.launch { invoke.resolve(DirectConnectManager.handleAction(activity, args.action)) }
     }
 
     @Command

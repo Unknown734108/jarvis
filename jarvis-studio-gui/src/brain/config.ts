@@ -32,7 +32,17 @@ export interface BrainConfig {
     nvidia?: string[];
     /** Web-search backup when Gemini grounding can't answer. Not a chat model. */
     tavily?: string[];
+    /** ElevenLabs TTS API key(s), stored exclusively in Android Keystore. */
+    elevenlabs?: string[];
   };
+  /** Preferred ElevenLabs voice id when ElevenLabs TTS is configured. */
+  elevenlabsVoiceId?: string;
+  /** ASTRA/JARVIS identity & personality settings. */
+  personality?: import("./personality").PersonalityConfig;
+  /** Transcript wake-phrase identity: "jarvis" (matches bundled ONNX), "astra", or "both". */
+  wakePhrase?: "jarvis" | "astra" | "both";
+  /** Optional daily API spending/request guardrails. */
+  usageLimits?: Record<string, import("./usageTracker").UsageLimits>;
   pinnedLocation?: string;
   /** GCP project id for Vertex AI (mobile: paired with Gemini/Vertex API key). */
   vertexProject?: string;

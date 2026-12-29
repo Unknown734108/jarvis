@@ -403,6 +403,23 @@ async function dispatchInner(spec: ActionSpec, deps: DispatchDeps): Promise<Tool
       return runComm(deps, spec);
     case "notifications":
       return platform.direct.readNotifications(String(spec.app ?? ""), String(spec.from ?? ""));
+    case "call_action": {
+      const action = String(spec.action ?? "status") as import("../directConnect").DirectConnectAction;
+      if (action === "answer" || action === "reject") {
+        // Explicit policy check: answer/reject require user confirmation via safety guard.
+        const risk = (await import("../safety")).classifyRisk(`call_${action}`);
+        if (!risk.allowed) {
+          return { ok: false, summary: risk.reason, error: "blocked" };
+        }
+      }
+      return platform.direct.callAction
+        ? platform.direct.callAction(action)
+        : {
+            ok: false,
+            summary: "Direct Connect calling is only available on Android.",
+            error: "not_on_device",
+          };
+    }
 
     case "time":
       return { ok: true, summary: new Date().toLocaleTimeString() };
