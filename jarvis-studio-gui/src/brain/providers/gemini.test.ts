@@ -68,3 +68,17 @@ describe("gemini buildRequest — multi-tool-call turns", () => {
     expect(toolTurns[1].parts).toHaveLength(1);
   });
 });
+
+import { thinkingConfigFor } from "./gemini";
+
+describe("gemini thinkingConfigFor — generation compatibility", () => {
+  it("uses minimal for 3.5/3.6 and Gemma 4, low for 3.7+/3.8+, and budget 0 for 2.5", () => {
+    expect(thinkingConfigFor("gemini-2.5-flash")).toEqual({ thinkingBudget: 0 });
+    expect(thinkingConfigFor("gemma-4-26b-a4b-it")).toEqual({ thinkingLevel: "minimal" });
+    expect(thinkingConfigFor("gemini-3.5-flash-lite")).toEqual({ thinkingLevel: "minimal" });
+    expect(thinkingConfigFor("gemini-3.6-flash")).toEqual({ thinkingLevel: "minimal" });
+    expect(thinkingConfigFor("gemini-3.7-flash")).toEqual({ thinkingLevel: "low" });
+    expect(thinkingConfigFor("gemini-3.8-flash")).toEqual({ thinkingLevel: "low" });
+    expect(thinkingConfigFor("gemini-4-hydrogen")).toEqual({ thinkingLevel: "low" });
+  });
+});

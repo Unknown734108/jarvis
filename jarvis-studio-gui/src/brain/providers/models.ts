@@ -41,12 +41,12 @@ const GROQ_FREE_FALLBACK: ModelOpt[] = [
 
 /** Curated Gemini Developer API free-tier models when discovery fails. */
 const GEMINI_FREE_FALLBACK: ModelOpt[] = [
-  // Only reached when live discovery fails. Every id in the previous version of
-  // this list (2.0-flash, 2.0-flash-lite, 1.5-flash) had been retired by Google,
-  // so the "fallback" could not serve a single request. Confirmed live 2026-09-22.
+  // Only reached when live discovery fails. Live-verified against Developer API 2026-12-29:
+  // gemini-2.5-flash returns 403 on non-billed projects and gemini-2.5-pro returns 404 (retired).
+  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite — fastest (free tier)" },
+  { value: "gemini-3.7-flash", label: "Gemini 3.7 Flash (free tier)" },
   { value: "gemini-3.6-flash", label: "Gemini 3.6 Flash (free tier)" },
   { value: "gemini-3.5-flash", label: "Gemini 3.5 Flash (free tier)" },
-  { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash (free tier)" },
 ];
 
 /** One group per provider, in the order given. Image models never enter the chat
@@ -240,7 +240,7 @@ const VERTEX_FALLBACK: ModelOpt[] = [
   { value: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite — fastest (Vertex AI)" },
   { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash — capable mid-tier (Vertex AI)" },
   { value: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite — cheap/fast (Vertex AI)" },
-  { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Vertex AI)" },
+  // gemini-2.5-pro removed 2026-12-29: returned 404 (retired) on Developer API.
 ];
 
 /** No live discovery endpoint exists for Vertex (see VERTEX_FALLBACK comment) —

@@ -8,12 +8,11 @@ import type { BrainConfig } from "./config";
 import { modelClassFor } from "./modelPolicy";
 
 export const GROQ_DEFAULT = "openai/gpt-oss-120b";
-// Confirmed live on this account 2026-09-22 (Settings model discovery). Google
-// retires ids on a schedule: 2.0-flash and 2.0-flash-lite both 404'd that day with
-// "no longer available. Please update your code to use models/gemini-3.6-flash".
-// modelRemap.ts now reads that replacement out of the 404 and substitutes it, so a
-// stale constant here costs one failed request rather than a day-long outage.
-export const GEMINI_DEFAULT = "gemini-3.6-flash";
+// Confirmed live 2026-12-29 on this Developer API key:
+// gemini-3.5-flash-lite answered in 794ms (thinkingLevel="minimal"), vs 18.9s on
+// gemini-3.6-flash and 24.7s on gemini-3.5-flash. gemini-2.5-flash 403s on non-billed
+// projects and gemini-2.5-pro 404s (retired).
+export const GEMINI_DEFAULT = "gemini-3.5-flash-lite";
 // Vertex AI's publisher-model catalog is a separate lifecycle from the Gemini Developer
 // API's — confirmed live 2026-07-04 that this project's Vertex catalog 404s on
 // gemini-2.0-flash (retired from Vertex) while gemini-2.5-flash resolves in both

@@ -20,14 +20,16 @@ describe("fastFirst", () => {
     expect(out.map((x) => x.model)).toEqual(["gemini-2.5-flash", "gemma-4-26b", "gemma-4-31b"]);
   });
 
-  it("forgets after an hour, and a fast answer clears a slow one", () => {
+  it("forgets after an hour, and fast answers clear a slow one", () => {
     noteLatency(r("a"), 20_000, 0);
     expect(fastFirst([r("a"), r("b")], 61 * 60_000)[0]!.model).toBe("a");
     noteLatency(r("a"), 20_000, 0);
-    noteLatency(r("a"), 1_000, 1_000); // average 10.5s: still slow
+    noteLatency(r("a"), 1_000, 1_000); // average 10.5s: still slow (> 5s)
     expect(fastFirst([r("a"), r("b")], 2_000)[0]!.model).toBe("b");
-    noteLatency(r("a"), 1_000, 3_000); // average ~5.8s: fast again
-    expect(fastFirst([r("a"), r("b")], 4_000)[0]!.model).toBe("a");
+    noteLatency(r("a"), 1_000, 3_000); // average ~5.75s: still slow (> 5s)
+    expect(fastFirst([r("a"), r("b")], 4_000)[0]!.model).toBe("b");
+    noteLatency(r("a"), 1_000, 5_000); // average ~3.4s: fast again (< 5s)
+    expect(fastFirst([r("a"), r("b")], 6_000)[0]!.model).toBe("a");
   });
 });
 

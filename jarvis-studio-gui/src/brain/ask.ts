@@ -328,9 +328,10 @@ export async function chatOverLadder(
   }
 }
 
-/** When a chat call hasn't answered by then, a second model is asked in parallel. Typical
- *  turns answer in 1.5–2.5s (measured 2026-09-26). */
-const HEDGE_AFTER_MS = 6_000;
+/** When a chat call hasn't answered by then, a second model is asked in parallel.
+ *  Tightened from 6s to 3s after live 2026-12-29 benchmarks showed Groq at ~150–360ms
+ *  and gemini-3.5-flash-lite at ~794ms vs 18–25s on heavier Gemini 3.5/3.6 defaults. */
+const HEDGE_AFTER_MS = 3_000;
 
 /** An AbortController that also aborts when `parent` does. */
 function linkedAbort(parent?: AbortSignal): AbortController {
@@ -355,11 +356,10 @@ export function rejectsTools(err: unknown): boolean {
 const SHORT_WAIT_MS = 15_000;
 
 /** Answer latency per provider/model, recent turns only. Every phone command waits for a
- *  chat turn before its task can start, and on 2026-09-26 gemma-4-31b took 16.6s for one
- *  while the next route answers in ~2s — so a route slow lately is tried after the others
- *  (quality order kept among the rest; it still answers if they all fail). Remembered an hour. */
+ *  chat turn before its task can start, and slow routes are demoted behind faster ones
+ *  for an hour (quality order kept among fast routes; slow ones still answer as fallback). */
 const recentLatency = new Map<string, { ms: number; at: number }>();
-const SLOW_ROUTE_MS = 8_000;
+const SLOW_ROUTE_MS = 5_000;
 const LATENCY_MEMORY_MS = 60 * 60_000;
 const latencyKey = (r: quota.Route) => `${r.provider}/${r.model}`;
 

@@ -70,7 +70,7 @@ export interface BrainConfig {
 
 export const DEFAULT_CONFIG: BrainConfig = {
   tier: "gemini",
-  model: "gemini-3.6-flash",
+  model: "gemini-3.5-flash-lite",
   keys: {},
 };
 

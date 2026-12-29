@@ -54,6 +54,7 @@ import { RemoteScreen } from "../brain/remote/webrtcScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { webSpeechTTS } from "../brain/platform/webspeech";
+import { shouldUseElevenLabs, speakWithFallback } from "../brain/platform/tts";
 import { MicRecorder, transcribe } from "../brain/platform/stt";
 import {
   normalizeWakeSensitivity,
@@ -1520,6 +1521,37 @@ export function useBrain() {
     storedRef.current = stored;
   }, [stored]);
 
+  // Unified TTS controller: ElevenLabs (when selected + key present) with instant
+  // fallback to device TTS, plus AbortController cancellation for STOP/mute/mic.
+  const ttsAbortRef = useRef(null);
+  const cancelSpeech = useCallback(() => {
+    const ctl = ttsAbortRef.current;
+    ttsAbortRef.current = null;
+    if (ctl) ctl.abort();
+    webSpeechTTS.stop();
+  }, []);
+  const speakUtterance = useCallback(async (text) => {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    cancelSpeech();
+    const ctl = new AbortController();
+    ttsAbortRef.current = ctl;
+    try {
+      const cfgNow = storedRef.current;
+      await speakWithFallback({
+        text: clean,
+        elevenlabsKey: cfgNow.elevenlabsKey,
+        useElevenLabs: shouldUseElevenLabs(cfgNow.tts, cfgNow.elevenlabsKey),
+        voiceId: cfgNow.elevenlabsVoiceId,
+        limits: cfgNow.usageLimits?.elevenlabs,
+        signal: ctl.signal,
+        fallbackSpeak: (s) => webSpeechTTS.speak(s),
+      });
+    } finally {
+      if (ttsAbortRef.current === ctl) ttsAbortRef.current = null;
+    }
+  }, [cancelSpeech]);
+
   // The brain uses a config getter so it always reads the latest credentials without needing recreation.
   const brainRef = useRef(null);
   useEffect(() => {
@@ -1570,7 +1602,8 @@ export function useBrain() {
       wake_word: stored.wakeWord !== false,
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
       auto_switch_models: stored.autoSwitchModels !== false,
-      tts: "android",
+      tts: stored.tts === "elevenlabs" ? "elevenlabs" : "android",
+      elevenlabs_voice_id: stored.elevenlabsVoiceId || "",
       platform: "android",
       provider: cfg.tier,
       model: cfg.model,
@@ -1658,7 +1691,7 @@ export function useBrain() {
         try {
           if (!mutedRef.current && spoken) {
             setStatus("speaking");
-            await webSpeechTTS.speak(spoken);
+            await speakUtterance(spoken);
           }
         } finally {
           busyRef.current = false;
@@ -1690,19 +1723,19 @@ export function useBrain() {
           { role: "jarvis", text: spoken, actions: drainCards(), finalized: true, id: replyId },
         ]);
       }
-      // Speak the reply via the device TTS (unless muted). "speaking" status drives
-      // the HUD waveform; it always returns to idle even if TTS stalls.
+      // Speak the reply via ElevenLabs when selected and configured, falling back to
+      // device TTS (unless muted). "speaking" status drives the HUD waveform.
       try {
         if (!mutedRef.current && spoken) {
           setStatus("speaking");
-          await webSpeechTTS.speak(spoken);
+          await speakUtterance(spoken);
         }
       } finally {
         busyRef.current = false;
         setStatus("idle");
       }
     },
-    [runPcTask, drainCards],
+    [runPcTask, drainCards, speakUtterance],
   );
 
   // ── Commands from the paired PC (desktop phone_link.py) ────────────────────────
@@ -2053,6 +2086,9 @@ export function useBrain() {
         if (wakeSensitivity !== undefined) next.wakeSensitivity = wakeSensitivity;
         if (typeof cfg.auto_switch_models === "boolean")
           next.autoSwitchModels = cfg.auto_switch_models;
+        if (cfg.tts === "android" || cfg.tts === "elevenlabs") next.tts = cfg.tts;
+        if (typeof cfg.elevenlabs_voice_id === "string")
+          next.elevenlabsVoiceId = cfg.elevenlabs_voice_id.trim();
         saveStored(next);
         return next;
       });
@@ -2308,12 +2344,12 @@ export function useBrain() {
     const v = Boolean(next);
     mutedRef.current = v;
     setMutedState(v);
-    if (v) webSpeechTTS.stop(); // muting mid-sentence cuts current speech
-  }, []);
+    if (v) cancelSpeech(); // muting mid-sentence cuts ElevenLabs + device speech
+  }, [cancelSpeech]);
   const stopSpeech = useCallback(() => {
-    webSpeechTTS.stop();
+    cancelSpeech();
     setStatus("idle");
-  }, []);
+  }, [cancelSpeech]);
 
   // Cross-app floating STOP: visible under the exact same condition as the in-app
   // banner (App.jsx), but backed by a native overlay so it still shows while some
@@ -2350,7 +2386,7 @@ export function useBrain() {
     const generation = ++listenGenerationRef.current;
     listenStartingRef.current = true;
     try {
-      webSpeechTTS.stop(); // don't record JARVIS talking over you
+      cancelSpeech(); // don't record JARVIS talking over you
       if (!micRef.current) micRef.current = new MicRecorder();
       await micRef.current.start();
       if (generation !== listenGenerationRef.current) {
@@ -2378,7 +2414,7 @@ export function useBrain() {
     // vertexSaJson is read above but was missing here, so a Vertex-only user (who
     // never gets a Groq key) kept the pre-hydration closure all session and the mic
     // refused to start.
-  }, [stored.groqKey, stored.vertexSaJson, pushWarning]);
+  }, [stored.groqKey, stored.vertexSaJson, pushWarning, cancelSpeech]);
 
   const cancelListen = useCallback(async () => {
     listenGenerationRef.current++;
@@ -2482,17 +2518,17 @@ export function useBrain() {
     return undefined; // singleton owns lifecycle across re-renders — no teardown here
   }, [alwaysOn, stored.groqKey, stored.vertexSaJson, sendMessage, pushWarning]);
 
-  // Speak a line via device TTS (unless muted). Used by the greeting + anywhere we
-  // talk outside the sendMessage flow. Never gets the status stuck.
+  // Speak a line via ElevenLabs when selected and configured, falling back to device TTS.
+  // Used by the greeting + anywhere we talk outside the sendMessage flow.
   const speak = useCallback(async (text) => {
     if (mutedRef.current || !text) return;
     try {
       setStatus("speaking");
-      await webSpeechTTS.speak(text);
+      await speakUtterance(text);
     } finally {
       if (!busyRef.current && !listeningRef.current) setStatus("idle");
     }
-  }, []);
+  }, [speakUtterance]);
 
   // ── Greeting ────────────────────────────────────────────────────────────────
   // JARVIS introduces himself once, as soon as a key is configured (desktop greets

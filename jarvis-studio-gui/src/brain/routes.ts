@@ -37,7 +37,7 @@ const GROQ_FAST = "openai/gpt-oss-20b";
  */
 const GOOGLE_FAST: Record<string, string> = {
   vertex: "gemini-2.5-flash-lite",
-  gemini: "gemini-3.5-flash", // 2.0-flash-lite retired 2026-09-22
+  gemini: "gemini-3.5-flash-lite", // live-verified 2026-12-29: 794ms vs 24.7s on 3.5-flash
 };
 
 /** Best known chat model in each strength bucket for Auto mode. These remain
@@ -49,9 +49,9 @@ const GOOGLE_SMART: Record<string, string> = {
 };
 const GOOGLE_VERY_SMART: Record<string, string> = {
   vertex: VERTEX_DEFAULT,
-  // The Gemini Developer API's broadly available default is Flash. Do not send
-  // free-tier keys to a Pro SKU merely because a request sounds difficult.
-  gemini: GEMINI_DEFAULT,
+  // Live-verified 2026-12-29: gemini-3.7-flash answers in ~4.9s with thinkingLevel="low"
+  // (vs 18.9s on 3.6-flash, 24.7s on 3.5-flash, and 503 high-demand on 3.8-flash).
+  gemini: "gemini-3.7-flash",
 };
 
 function isGeminiModel(id: string): boolean {

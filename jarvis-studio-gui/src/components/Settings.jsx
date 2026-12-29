@@ -898,18 +898,32 @@ export default function Settings({
         </Group>
       )}
       {IS_MOBILE && (
-        <Group title="Web search backup">
-          <KeyField
-            label="Tavily"
-            configured={sysInfo.has_tavily_key}
-            note="Used only when Gemini search can't answer — no key, or every key rate-limited."
-            value={tavilyKey}
-            onChange={setTavilyKey}
-            placeholder="tvly-…"
-            removeName="tavily_api_key"
-            onSave={onSave}
-          />
-        </Group>
+        <>
+          <Group title="Web search backup">
+            <KeyField
+              label="Tavily"
+              configured={sysInfo.has_tavily_key}
+              note="Used only when Gemini search can't answer — no key, or every key rate-limited."
+              value={tavilyKey}
+              onChange={setTavilyKey}
+              placeholder="tvly-…"
+              removeName="tavily_api_key"
+              onSave={onSave}
+            />
+          </Group>
+          <Group title="Voice key">
+            <KeyField
+              label="ElevenLabs"
+              configured={sysInfo.has_elevenlabs_key}
+              note="Premium cloud text-to-speech (Flash v2.5). Stored in Android Keystore; falls back to phone TTS."
+              value={elevenKey}
+              onChange={setElevenKey}
+              placeholder="ElevenLabs API key"
+              removeName="elevenlabs_api_key"
+              onSave={onSave}
+            />
+          </Group>
+        </>
       )}
       {!IS_MOBILE && (
         <Group title="Voice and places">
@@ -971,11 +985,25 @@ export default function Settings({
                 Default: 60. Applies when you save changes.
               </p>
             </Field>
+            <Field label="Reply voice">
+              <select className="sp-input" value={tts} onChange={(e) => setTts(e.target.value)}>
+                <option value="android">Phone built-in TTS (offline, free)</option>
+                <option value="elevenlabs">ElevenLabs (cloud, falls back to phone)</option>
+              </select>
+              {tts === "elevenlabs" &&
+                (sysInfo.has_elevenlabs_key ? (
+                  <div className="sp-desc">
+                    Uses ElevenLabs Flash v2.5 and falls back to the phone&apos;s voice on errors or
+                    budget limits.
+                  </div>
+                ) : (
+                  <Warn>ElevenLabs needs a key. Add it in API keys.</Warn>
+                ))}
+            </Field>
             <div className="sp-field">
               <More>
                 Needs microphone permission. Speech-to-text uses Cloud Speech-to-Text on Vertex, or
-                Groq Whisper on Groq and Gemini. Replies are spoken by the phone&apos;s built-in
-                text-to-speech.
+                Groq Whisper on Groq and Gemini.
               </More>
             </div>
           </>
@@ -1504,6 +1532,7 @@ export default function Settings({
         "nvidia_key",
         "mistral_key",
         "tavily_key",
+        "elevenlabs_key",
       ]
     : ["groq_key", "gemini_key", "elevenlabs_key", "google_maps_key"];
   const keyCount = keyFlags.filter((k) => sysInfo[`has_${k}`]).length;

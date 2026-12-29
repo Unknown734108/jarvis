@@ -17,23 +17,26 @@ import * as quota from "../quota";
 import { sharedUsageTracker } from "../usageTracker";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
-/** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
- *  generation-specific (measured 2026-09-25): 2.5 takes thinkingBudget=0 and 400s on
- *  thinkingLevel; 3.x 400s on budget 0 and takes thinkingLevel="minimal". Mirrors
- *  NativeOperator.kt `thinkingOff`. */
+/** Exported for unit testing. Verified live 2026-12-29:
+ *  - gemini-2.5*:       thinkingBudget=0 (400s on thinkingLevel)
+ *  - gemma-4 / 3.0–3.6: thinkingLevel="minimal" (400s on thinkingBudget)
+ *  - gemini-3.7+/3.8+/4: thinkingLevel="low" (400s on thinkingLevel="minimal") */
+export function thinkingConfigFor(model: string): Record<string, unknown> | undefined {
+  if (/gemma-4/i.test(model)) return { thinkingLevel: "minimal" };
+  if (/gemini-2\.5/i.test(model)) return { thinkingBudget: 0 };
+  if (/gemini-(?:3\.[7-9]|[4-9])/i.test(model)) return { thinkingLevel: "low" };
+  if (/gemini-3/i.test(model)) return { thinkingLevel: "minimal" };
+  return undefined;
+}
+
+/** Build a Gemini `generationConfig` from the per-call knobs. */
 function genConfig(model: string, opts?: ChatOpts): Record<string, unknown> | undefined {
   const cfg: Record<string, unknown> = {};
   if (opts?.maxOutputTokens && opts.maxOutputTokens > 0) cfg.maxOutputTokens = opts.maxOutputTokens;
-  // Gemma 4 thinks by default and ignores includeThoughts:false, so its reasoning came
-  // back as extra text parts and was spoken as the answer (2026-09-25). It's a fast-tier
-  // fallback — the thinking was also the source of its 30s timeouts — so always minimal
-  // (Gemma takes minimal|high only, and 400s on thinkingBudget).
-  if (/gemma-4/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
-  } else if (opts?.disableThinking && /gemini-2\.5/i.test(model)) {
-    cfg.thinkingConfig = { thinkingBudget: 0 };
-  } else if (opts?.disableThinking && /gemini-[3-9]/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
+  // Gemma 4 thinks by default and ignores includeThoughts:false, so always minimal.
+  if (/gemma-4/i.test(model) || opts?.disableThinking) {
+    const tc = thinkingConfigFor(model);
+    if (tc) cfg.thinkingConfig = tc;
   }
   return Object.keys(cfg).length ? cfg : undefined;
 }
