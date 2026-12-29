@@ -27,6 +27,7 @@ import { ACTIVE_TASK_STATES } from "./hooks/taskCenter";
 import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
+import CreatorWatermark from "./components/CreatorWatermark";
 
 // Section name (as JARVIS says it) → panels-state key. Module-scope constant —
 // it never changes, so there's no reason to rebuild it on every render.
@@ -1320,6 +1321,8 @@ export default function App() {
 
       {/* ── Mid-task clarify: the autopilot needs one answer to proceed ── */}
       <ClarifyPrompt key={clarifyRequest?.id} request={clarifyRequest} onRespond={respondClarify} />
+
+      <CreatorWatermark />
     </>
   );
 }
