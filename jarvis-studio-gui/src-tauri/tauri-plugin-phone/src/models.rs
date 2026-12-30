@@ -924,3 +924,12 @@ pub struct RecognizeTextOfflineRequest {
     pub script: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProactiveBgActionRequest {
+    /// status | schedule | sync_config | enqueue_trigger | drain_calls | run_now
+    #[serde(default)]
+    pub action: String,
+    #[serde(default, rename = "payloadJson")]
+    pub payload_json: String,
+}
+

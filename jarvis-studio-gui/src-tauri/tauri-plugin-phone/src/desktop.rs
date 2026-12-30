@@ -319,6 +319,9 @@ impl<R: Runtime> Phone<R> {
     pub fn recognize_text_offline(&self, _p: RecognizeTextOfflineRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "ML Kit offline OCR is only available on Android.", "code": "not_on_device" }))
     }
+    pub fn proactive_bg_action(&self, _p: ProactiveBgActionRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "WorkManager background proactive scheduler is only available on Android.", "code": "not_on_device" }))
+    }
 }
 
 fn identity_signed_unavailable() -> IdentitySignedResponse {

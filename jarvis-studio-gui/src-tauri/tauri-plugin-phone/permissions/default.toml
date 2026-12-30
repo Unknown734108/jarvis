@@ -88,4 +88,5 @@ permissions = [
     "allow-companion-mood",
     "allow-screen-safe-text",
     "allow-recognize-text-offline",
+    "allow-proactive-bg-action",
 ]

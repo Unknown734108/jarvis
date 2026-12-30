@@ -173,3 +173,4 @@ phone_command!(reminder_alarms_sync(action: String, id: String, label: String, t
 phone_command!(companion_mood() -> serde_json::Value);
 phone_command!(screen_safe_text() -> serde_json::Value);
 phone_command!(recognize_text_offline(base64: String, use_last_capture: bool, script: String) -> serde_json::Value, RecognizeTextOfflineRequest);
+phone_command!(proactive_bg_action(action: String, payload_json: String) -> serde_json::Value, ProactiveBgActionRequest);

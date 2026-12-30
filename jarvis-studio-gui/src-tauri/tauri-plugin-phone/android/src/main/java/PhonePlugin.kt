@@ -2643,6 +2643,78 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(res)
         }
     }
+
+    @Command
+    fun proactiveBgAction(invoke: Invoke) {
+        val args = invoke.parseArgs(ProactiveBgActionArgs::class.java)
+        val act = args.action.trim().lowercase()
+        val res = JSObject()
+        try {
+            when (act) {
+                "schedule" -> {
+                    ProactiveWorker.schedulePeriodic(activity)
+                    res.put("ok", true).put("summary", "WorkManager 15-min background proactive scheduler active (subject to Doze/OEM limits).")
+                }
+                "run_now" -> {
+                    ProactiveWorker.enqueueRecovery(activity)
+                    res.put("ok", true).put("summary", "Queued immediate WorkManager proactive evaluation.")
+                }
+                "sync_config" -> {
+                    val o = org.json.JSONObject(args.payloadJson.ifBlank { "{}" })
+                    val mutedArr = o.optJSONArray("mutedTopics") ?: org.json.JSONArray()
+                    val muted = (0 until mutedArr.length()).mapNotNull { mutedArr.optString(it).takeIf(String::isNotBlank) }.toSet()
+                    val sev = runCatching { ProactivePolicyCore.Severity.valueOf(o.optString("minCallSeverity", "CRITICAL")) }
+                        .getOrDefault(ProactivePolicyCore.Severity.CRITICAL)
+                    ProactiveWorker.saveConfig(
+                        activity,
+                        ProactivePolicyCore.Config(
+                            enabled = o.optBoolean("enabled", true),
+                            privacyMode = o.optBoolean("privacyMode", false),
+                            autonomousCallingOptIn = o.optBoolean("autonomousCallingOptIn", false),
+                            minCallSeverity = sev,
+                            quietStartMinutes = o.optInt("quietStartMinutes", 22 * 60),
+                            quietEndMinutes = o.optInt("quietEndMinutes", 7 * 60 + 30),
+                            cooldownMs = o.optLong("cooldownMs", 30 * 60_000L),
+                            maxCallsPerHour = o.optInt("maxCallsPerHour", 1),
+                            maxCallsPerDay = o.optInt("maxCallsPerDay", 3),
+                            mutedTopics = muted,
+                        ),
+                    )
+                    ProactiveWorker.schedulePeriodic(activity)
+                    res.put("ok", true).put("summary", "Synced background proactive policy to WorkManager store.")
+                }
+                "enqueue_trigger" -> {
+                    val list = ProactivePolicyCore.triggersFromJson("[${args.payloadJson}]")
+                    if (list.isEmpty()) {
+                        res.put("ok", false).put("code", "invalid_trigger").put("summary", "Invalid proactive trigger payload.")
+                    } else {
+                        ProactiveWorker.upsertTrigger(activity, list.first())
+                        ProactiveWorker.enqueueRecovery(activity)
+                        res.put("ok", true).put("summary", "Persisted background proactive trigger.")
+                    }
+                }
+                "drain_calls" -> {
+                    val intents = ProactiveWorker.drainPendingCallIntents(activity)
+                    res.put("ok", true).put("intents", app.tauri.plugin.JSArray(intents.toString()))
+                        .put("summary", "Drained ${intents.length()} eligible autonomous call intent(s).")
+                }
+                else -> {
+                    val snap = ProactiveWorker.snapshot(activity)
+                    res.put("ok", true)
+                        .put("lastRunMs", snap.optLong("lastRunMs", 0L))
+                        .put("pendingTriggers", snap.optInt("pendingTriggers", 0))
+                        .put("pendingCallIntents", snap.optInt("pendingCallIntents", 0))
+                        .put("schedulerType", snap.optString("schedulerType"))
+                        .put("exactTimingGuaranteed", false)
+                        .put("audit", app.tauri.plugin.JSArray(snap.optJSONArray("audit")?.toString() ?: "[]"))
+                        .put("summary", "Loaded WorkManager proactive scheduler snapshot.")
+                }
+            }
+        } catch (e: Exception) {
+            res.put("ok", false).put("code", "proactive_bg_error").put("summary", e.message ?: "Background scheduler error.")
+        }
+        invoke.resolve(res)
+    }
 }
 
 @InvokeArg
@@ -2682,4 +2754,10 @@ internal class RecognizeTextOfflineArgs {
     var base64: String = ""
     var useLastCapture: Boolean = false
     var script: String = "latin"
+}
+
+@InvokeArg
+internal class ProactiveBgActionArgs {
+    var action: String = "status"
+    var payloadJson: String = ""
 }

@@ -88,6 +88,7 @@ const COMMANDS: &[&str] = &[
     "companion_mood",
     "screen_safe_text",
     "recognize_text_offline",
+    "proactive_bg_action",
 ];
 
 fn main() {

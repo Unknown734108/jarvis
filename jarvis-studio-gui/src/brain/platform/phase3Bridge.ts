@@ -190,3 +190,52 @@ export const offlineOcrBridge = {
       script: opts.script ?? "latin",
     }),
 };
+
+export const proactiveBgBridge = {
+  status: () =>
+    callNative<
+      NativeBridgeReply & {
+        lastRunMs?: number;
+        pendingTriggers?: number;
+        pendingCallIntents?: number;
+        schedulerType?: string;
+        exactTimingGuaranteed?: boolean;
+        audit?: Array<{ ts: number; triggerId: string; disposition: string; reason: string; title: string }>;
+      }
+    >("proactive_bg_action", { action: "status", payloadJson: "" }),
+  schedule: () => callNative<NativeBridgeReply>("proactive_bg_action", { action: "schedule", payloadJson: "" }),
+  runNow: () => callNative<NativeBridgeReply>("proactive_bg_action", { action: "run_now", payloadJson: "" }),
+  syncConfig: (cfg: Record<string, unknown>) =>
+    callNative<NativeBridgeReply>("proactive_bg_action", {
+      action: "sync_config",
+      payloadJson: JSON.stringify(cfg),
+    }),
+  enqueueTrigger: (trigger: {
+    id: string;
+    dedupeKey: string;
+    topic: string;
+    title: string;
+    severity: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
+    createdAtMs: number;
+    dueAtMs: number;
+    expiresAtMs?: number;
+  }) =>
+    callNative<NativeBridgeReply>("proactive_bg_action", {
+      action: "enqueue_trigger",
+      payloadJson: JSON.stringify(trigger),
+    }),
+  drainCalls: () =>
+    callNative<
+      NativeBridgeReply & {
+        intents?: Array<{
+          id: string;
+          dedupeKey: string;
+          topic: string;
+          title: string;
+          severity: string;
+          reason: string;
+          createdAtMs: number;
+        }>;
+      }
+    >("proactive_bg_action", { action: "drain_calls", payloadJson: "" }),
+};

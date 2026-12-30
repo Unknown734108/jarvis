@@ -130,4 +130,5 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(companion_mood() -> serde_json::Value, "companionMood");
     mobile_command!(screen_safe_text() -> serde_json::Value, "screenSafeText");
     mobile_command!(recognize_text_offline(payload: RecognizeTextOfflineRequest) -> serde_json::Value, "recognizeTextOffline");
+    mobile_command!(proactive_bg_action(payload: ProactiveBgActionRequest) -> serde_json::Value, "proactiveBgAction");
 }

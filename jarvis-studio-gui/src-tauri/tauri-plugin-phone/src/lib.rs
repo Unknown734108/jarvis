@@ -126,6 +126,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::companion_mood,
             commands::screen_safe_text,
             commands::recognize_text_offline,
+            commands::proactive_bg_action,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]
