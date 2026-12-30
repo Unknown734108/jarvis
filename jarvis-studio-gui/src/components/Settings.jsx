@@ -26,6 +26,9 @@ import PersonalityPanel from "./settings/PersonalityPanel";
 import DirectConnectPanel from "./settings/DirectConnectPanel";
 import UsageMonitorPanel from "./settings/UsageMonitorPanel";
 import AuditLogPanel from "./settings/AuditLogPanel";
+import VoiceIdentityPanel from "./settings/VoiceIdentityPanel";
+import PrivacyHubPanel from "./settings/PrivacyHubPanel";
+import BackupPanel from "./settings/BackupPanel";
 import { DEFAULT_PERSONALITY } from "../brain/personality";
 import { sharedUsageTracker } from "../brain/usageTracker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -362,6 +365,8 @@ export default function Settings({
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
   const [wakePhrase, setWakePhrase] = useState(normalizeWakeIdentity(sysInfo.wake_phrase));
+  const [languageMode, setLanguageMode] = useState(sysInfo.language_mode || "auto");
+  const [offlineOnly, setOfflineOnly] = useState(Boolean(sysInfo.offline_only));
   const [personality, setPersonality] = useState(() => ({
     ...DEFAULT_PERSONALITY,
     ...(sysInfo.personality || {}),
@@ -488,6 +493,8 @@ export default function Settings({
     cfg.auto_switch_models = autoSwitch;
     cfg.personality = personality;
     cfg.usage_limits = usageLimits;
+    cfg.language_mode = languageMode;
+    cfg.offline_only = offlineOnly;
     if (IS_MOBILE) cfg.wake_word = wakeWordOn;
     if (IS_MOBILE) cfg.wake_phrase = wakePhrase;
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
@@ -1766,6 +1773,43 @@ export default function Settings({
         body: <UsageMonitorPanel limits={usageLimits} onChangeLimits={setUsageLimits} />,
       },
       {
+        id: "voice_identity",
+        title: "Voice Identity",
+        icon: "mic",
+        desc: "Owner/guest speaker policy, thresholds, and anti-replay safeguards.",
+        words: "voice identity speaker owner guest biometrics cam++ enrollment",
+        value: "Unbundled",
+        tone: "off",
+        body: <VoiceIdentityPanel />,
+      },
+      {
+        id: "privacy",
+        title: "Privacy & Offline",
+        icon: "shield",
+        desc: "Emergency Privacy Mode, offline-only mode, and speech language.",
+        words: "privacy offline emergency stop hindi hinglish language permissions",
+        value: offlineOnly ? "Offline" : languageMode.toUpperCase(),
+        tone: offlineOnly ? "off" : "on",
+        body: (
+          <PrivacyHubPanel
+            offlineOnly={offlineOnly}
+            onToggleOfflineOnly={setOfflineOnly}
+            languageMode={languageMode}
+            onChangeLanguageMode={setLanguageMode}
+          />
+        ),
+      },
+      {
+        id: "backup",
+        title: "Backup & Restore",
+        icon: "download",
+        desc: "User-controlled local JSON export and restore (excludes API keys & biometrics).",
+        words: "backup export restore json portability data",
+        value: "Local",
+        tone: "on",
+        body: <BackupPanel />,
+      },
+      {
         id: "audit",
         title: "Action Audit Log",
         icon: "shield",
@@ -1810,12 +1854,12 @@ export default function Settings({
     .filter(Boolean);
   const byId = Object.fromEntries(pages.map((pg) => [pg.id, pg]));
   const sections = [
-    ["Intelligence & Voice", ["models", "routing", "voice", "personality", "keys"]],
+    ["Intelligence & Voice", ["models", "routing", "voice", "voice_identity", "personality", "keys"]],
     [
       "Memory, Automation & Calling",
       ["skills", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
     ],
-    ["System & Appearance", ["interface", "usage", "audit", "diagnostics", "about"]],
+    ["System, Privacy & Backup", ["interface", "privacy", "backup", "usage", "audit", "diagnostics", "about"]],
   ]
     .map(([label, ids]) => ({ label, items: ids.map((id) => byId[id]).filter(Boolean) }))
     .filter((g) => g.items.length);

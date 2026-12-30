@@ -227,3 +227,27 @@ export class ActionAuditLog {
 }
 
 export const sharedAuditLog = new ActionAuditLog();
+
+const PRIVACY_MODE_KEY = "astra.privacy_mode.v1";
+
+/** When active, mic wake listening, camera gestures, screen capture, and cloud sends must halt. */
+export function isPrivacyModeActive(kv?: KV): boolean {
+  const store = kv ?? makeKV();
+  return store.get(PRIVACY_MODE_KEY) === "1";
+}
+
+export function setPrivacyMode(active: boolean, kv?: KV): void {
+  const store = kv ?? makeKV();
+  if (active) store.set(PRIVACY_MODE_KEY, "1");
+  else store.remove(PRIVACY_MODE_KEY);
+  sharedAuditLog.record({
+    action: active ? "privacy_mode_on" : "privacy_mode_off",
+    tier: "AUTO",
+    allowed: true,
+    outcome: "succeeded",
+    summary: active
+      ? "Emergency Privacy Mode enabled — sensors and background capture paused."
+      : "Emergency Privacy Mode disabled by user.",
+  });
+}
+

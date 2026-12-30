@@ -39,8 +39,14 @@ export interface BrainConfig {
   elevenlabsVoiceId?: string;
   /** ASTRA/JARVIS identity & personality settings. */
   personality?: import("./personality").PersonalityConfig;
-  /** Transcript wake-phrase identity: "jarvis" (matches bundled ONNX), "astra", or "both". */
+  /** Transcript wake-phrase identity: "astra" (default, hey_astra.onnx), "jarvis", or "both". */
   wakePhrase?: "jarvis" | "astra" | "both";
+  /** Speech & response language preference: auto-detect (EN/HI/Hinglish) or pinned. */
+  languageMode?: "auto" | "en" | "hi" | "hinglish";
+  /** Restrict ASTRA to local commands and offline capabilities (no cloud calls). */
+  offlineOnly?: boolean;
+  /** Enable local owner/guest voice identity checks once a verified model is installed. */
+  voiceAuthEnabled?: boolean;
   /** Optional daily API spending/request guardrails. */
   usageLimits?: Record<string, import("./usageTracker").UsageLimits>;
   pinnedLocation?: string;

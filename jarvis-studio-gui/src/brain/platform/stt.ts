@@ -14,7 +14,7 @@ const GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const WHISPER_MODEL = "whisper-large-v3";
 // Biases spelling/vocabulary toward assistant commands. Whisper can echo its prompt
 // on near-silence, so isNoiseTranscript() screens an exact echo.
-const WHISPER_PROMPT = "Hey JARVIS, a voice command for a phone assistant.";
+const WHISPER_PROMPT = "Hey ASTRA, a voice command for a phone assistant.";
 
 /** The first recording container the WebView supports (Whisper accepts all). */
 function pickRecordMime(): string {
@@ -100,11 +100,12 @@ export class MicRecorder {
 }
 
 /** Transcribe a recorded audio blob to text via Groq Whisper Large v3. `prompt: ""`
- *  sends none — the wake check needs Whisper unbiased toward writing "Hey JARVIS". */
+ *  sends none — the wake check needs Whisper unbiased toward writing "Hey ASTRA". */
 export async function transcribeWithGroq(
   blob: Blob,
   groqKey: string,
   prompt = WHISPER_PROMPT,
+  language?: string,
 ): Promise<string> {
   const type = blob.type || "";
   const ext = type.includes("wav") ? "wav" : type.includes("mp4") ? "m4a" : "webm";
@@ -112,7 +113,7 @@ export async function transcribeWithGroq(
   form.append("file", blob, `speech.${ext}`);
   form.append("model", WHISPER_MODEL);
   form.append("response_format", "json");
-  form.append("language", "en");
+  if (language) form.append("language", language);
   form.append("temperature", "0");
   if (prompt) form.append("prompt", prompt);
 
@@ -199,7 +200,7 @@ export async function transcribeWithVertex(
  */
 export async function transcribe(
   blob: Blob,
-  keys: { groqKey?: string; vertexSaJson?: string; prompt?: string },
+  keys: { groqKey?: string; vertexSaJson?: string; prompt?: string; language?: string },
 ): Promise<string> {
   // The Groq field may hold several keys, one per line; the whole string in the
   // Bearer header broke voice for anyone who pasted more than one.
@@ -212,7 +213,7 @@ export async function transcribe(
   }
   if (groqKey) {
     try {
-      return await transcribeWithGroq(blob, groqKey, keys.prompt);
+      return await transcribeWithGroq(blob, groqKey, keys.prompt, keys.language);
     } catch (err) {
       if (!saJson) throw err;
       console.warn("Groq STT failed, falling back to Vertex Chirp:", err);
@@ -226,7 +227,7 @@ export async function transcribe(
  * silence or unintelligible noise — most often "Thank you." / "Thanks for watching!" /
  * "you" / "Bye." — because those dominate its training data's trailing frames. After
  * the wake word, an empty command window would otherwise fire one of these as a real
- * command (JARVIS replying to a phantom "thank you"). This screens them out. Kept to
+ * command (ASTRA replying to a phantom "thank you"). This screens them out. Kept to
  * whole-utterance matches so it never eats a genuine short command like "call mom".
  */
 const HALLUCINATION_PHRASES = new Set([
@@ -262,8 +263,8 @@ const HALLUCINATION_PHRASES = new Set([
   "see you next time",
 ]);
 
-// The wake word may already be stripped, so match the prompt's tail.
-const PROMPT_ECHO = /^(hey jarvis )?a voice command for a phone assistant$/;
+// The wake word may already be stripped, so match the prompt's tail (both ASTRA & legacy JARVIS).
+const PROMPT_ECHO = /^(?:hey (?:astra|jarvis) )?a voice command for a phone assistant$/;
 
 export function isNoiseTranscript(text: string): boolean {
   const norm = (text || "")

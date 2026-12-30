@@ -10,6 +10,7 @@
  */
 
 import type { ActionSpec } from "./types";
+import { normalizeLocalMultilingualCommand } from "./multilingual";
 
 export type LocalRouteResult =
   | { kind: "stop" }
@@ -20,7 +21,9 @@ const EMERGENCY_STOP_RE =
   /^(?:hey\s+(?:astra|jarvis)[,\s]+)?(?:stop|cancel|abort|never\s*mind|shut\s*up|be\s*quiet|quiet|hush|halt|freeze)(?:\s+(?:everything|all|now|it|that|talking|speaking|listening))?[.!?]*$/i;
 
 export function isEmergencyStop(input: string): boolean {
-  return EMERGENCY_STOP_RE.test((input ?? "").trim());
+  const trimmed = (input ?? "").trim();
+  if (EMERGENCY_STOP_RE.test(trimmed)) return true;
+  return normalizeLocalMultilingualCommand(trimmed) === "stop";
 }
 
 /**
@@ -146,13 +149,14 @@ function tryMath(text: string): LocalRouteResult | null {
  * Returns `null` when the request should proceed to the cloud route ladder.
  */
 export function routeLocally(rawInput: string, now = new Date()): LocalRouteResult | null {
-  const text = (rawInput ?? "").trim();
-  if (!text) return null;
+  const original = (rawInput ?? "").trim();
+  if (!original) return null;
 
-  if (isEmergencyStop(text)) {
+  if (isEmergencyStop(original)) {
     return { kind: "stop" };
   }
 
+  const text = normalizeLocalMultilingualCommand(original) ?? original;
   const clean = text.replace(/[.!?]+$/, "").trim();
   const lower = clean.toLowerCase();
 
