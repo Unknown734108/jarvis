@@ -54,7 +54,7 @@ import { RemoteScreen } from "../brain/remote/webrtcScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { webSpeechTTS } from "../brain/platform/webspeech";
-import { shouldUseElevenLabs, speakWithFallback } from "../brain/platform/tts";
+import { ChunkedTtsQueue, shouldUseElevenLabs, speakWithFallback } from "../brain/platform/tts";
 import { MicRecorder, transcribe } from "../brain/platform/stt";
 import {
   normalizeWakeIdentity,
@@ -1578,36 +1578,36 @@ export function useBrain() {
     storedRef.current = stored;
   }, [stored]);
 
-  // Unified TTS controller: ElevenLabs (when selected + key present) with instant
-  // fallback to device TTS, plus AbortController cancellation for STOP/mute/mic.
-  const ttsAbortRef = useRef(null);
+  // Unified chunked TTS controller (Objective 1): sentence-aware sequential playback
+  // (English, Hindi & Devanagari ।), ElevenLabs primary with instant device fallback,
+  // zero overlap, and immediate generation-guarded cancellation for STOP/mute/barge-in.
+  const ttsQueueRef = useRef(null);
   const cancelSpeech = useCallback(() => {
-    const ctl = ttsAbortRef.current;
-    ttsAbortRef.current = null;
-    if (ctl) ctl.abort();
-    webSpeechTTS.stop();
+    if (ttsQueueRef.current) {
+      ttsQueueRef.current.stop(() => webSpeechTTS.stop());
+    } else {
+      webSpeechTTS.stop();
+    }
   }, []);
   const speakUtterance = useCallback(async (text) => {
     const clean = (text || "").trim();
     if (!clean) return;
-    cancelSpeech();
-    const ctl = new AbortController();
-    ttsAbortRef.current = ctl;
-    try {
-      const cfgNow = storedRef.current;
-      await speakWithFallback({
-        text: clean,
-        elevenlabsKey: cfgNow.elevenlabsKey,
-        useElevenLabs: shouldUseElevenLabs(cfgNow.tts, cfgNow.elevenlabsKey),
-        voiceId: cfgNow.elevenlabsVoiceId,
-        limits: cfgNow.usageLimits?.elevenlabs,
-        signal: ctl.signal,
-        fallbackSpeak: (s) => webSpeechTTS.speak(s),
-      });
-    } finally {
-      if (ttsAbortRef.current === ctl) ttsAbortRef.current = null;
-    }
-  }, [cancelSpeech]);
+    if (!ttsQueueRef.current) ttsQueueRef.current = new ChunkedTtsQueue();
+    const cfgNow = storedRef.current;
+    await ttsQueueRef.current.speak(clean, {
+      onStop: () => webSpeechTTS.stop(),
+      speakChunk: (chunk, signal) =>
+        speakWithFallback({
+          text: chunk,
+          elevenlabsKey: cfgNow.elevenlabsKey,
+          useElevenLabs: shouldUseElevenLabs(cfgNow.tts, cfgNow.elevenlabsKey),
+          voiceId: cfgNow.elevenlabsVoiceId,
+          limits: cfgNow.usageLimits?.elevenlabs,
+          signal,
+          fallbackSpeak: (s) => webSpeechTTS.speak(s),
+        }),
+    });
+  }, []);
 
   // The brain uses a config getter so it always reads the latest credentials without needing recreation.
   const brainRef = useRef(null);
