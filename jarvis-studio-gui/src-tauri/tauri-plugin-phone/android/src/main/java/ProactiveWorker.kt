@@ -138,14 +138,14 @@ class ProactiveWorker(context: Context, params: WorkerParameters) : CoroutineWor
             schedulePeriodic(context)
         }
 
-        fun upsertTrigger(context: Context, trigger: ProactivePolicyCore.Trigger) {
+        internal fun upsertTrigger(context: Context, trigger: ProactivePolicyCore.Trigger) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val existing = ProactivePolicyCore.triggersFromJson(prefs.getString(KEY_TRIGGERS, "[]") ?: "[]")
             val next = existing.filterNot { it.id == trigger.id || it.dedupeKey == trigger.dedupeKey } + trigger
             prefs.edit().putString(KEY_TRIGGERS, ProactivePolicyCore.triggersToJson(next.takeLast(100))).apply()
         }
 
-        fun saveConfig(context: Context, cfg: ProactivePolicyCore.Config) {
+        internal fun saveConfig(context: Context, cfg: ProactivePolicyCore.Config) {
             val o = JSONObject()
                 .put("enabled", cfg.enabled)
                 .put("privacyMode", cfg.privacyMode)
