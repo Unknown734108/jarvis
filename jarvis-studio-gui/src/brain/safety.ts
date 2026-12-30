@@ -188,11 +188,24 @@ export function classifyRisk(action: string, goal = ""): SafetyDecision {
   };
 }
 
+export type AuditMirrorFn = (entry: AuditEntry) => void;
+
+let globalAuditMirror: AuditMirrorFn | null = null;
+
+/** Register a sink (e.g. EventLog) to receive mirrored CONFIRM/DENIED/failed audit entries. */
+export function registerAuditMirror(fn: AuditMirrorFn | null): void {
+  globalAuditMirror = fn;
+}
+
 export class ActionAuditLog {
   private kv: KV;
+  private mirror?: AuditMirrorFn;
+  private useGlobalMirror: boolean;
 
-  constructor(kv?: KV) {
+  constructor(kv?: KV, opts?: { mirror?: AuditMirrorFn; useGlobalMirror?: boolean }) {
     this.kv = kv ?? makeKV();
+    this.mirror = opts?.mirror;
+    this.useGlobalMirror = opts?.useGlobalMirror ?? !kv;
   }
 
   record(entry: Omit<AuditEntry, "id" | "ts"> & { ts?: number }): AuditEntry {
@@ -208,6 +221,8 @@ export class ActionAuditLog {
     const existing = this.readRaw();
     existing.push(clean);
     writeJson(this.kv, AUDIT_KEY, existing.slice(-MAX_AUDIT_ENTRIES));
+    const sink = this.mirror ?? (this.useGlobalMirror ? globalAuditMirror : null);
+    if (sink) sink(clean);
     return clean;
   }
 

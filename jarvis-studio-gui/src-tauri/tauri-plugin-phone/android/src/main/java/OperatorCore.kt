@@ -897,6 +897,13 @@ class OperatorLoop(
                 "self_app",
             )
         }
+        if (PlanCore.classifyAction(action) == PlanCore.Risk.BLOCKED) {
+            return OpResult(
+                false,
+                "Action '$action' is blocked by safety policy.",
+                "policy_blocked",
+            )
+        }
         return when (action) {
             "open_app", "launch", "open" -> device.openApp(firstString(cmd, "name", "app", "target"))
             "tap", "click", "long_press", "double_tap" -> {

@@ -9,6 +9,7 @@
  *   - Zero hidden background execution
  */
 
+import { sharedEventLog, type EventLogStore } from "./eventLog";
 import { makeKV, readJson, writeJson, type KV } from "./memory/store";
 
 export type MissionStatus =
@@ -71,9 +72,21 @@ function makeId(prefix: string): string {
 
 export class MissionStore {
   private kv: KV;
+  private eventLog: EventLogStore | null;
 
-  constructor(kv?: KV) {
+  constructor(kv?: KV, opts?: { eventLog?: EventLogStore | null }) {
     this.kv = kv ?? makeKV();
+    this.eventLog = opts?.eventLog !== undefined ? opts.eventLog : kv ? null : sharedEventLog;
+  }
+
+  private emit(
+    category: "mission" | "approval",
+    title: string,
+    detail: string,
+    outcome: "succeeded" | "failed" | "pending" | "cancelled" | "info",
+    ts: number,
+  ): void {
+    this.eventLog?.record({ ts, category, title, detail, outcome });
   }
 
   list(): Mission[] {
@@ -116,6 +129,13 @@ export class MissionStore {
       updatedAt: now,
     };
     this.save([mission, ...this.list()]);
+    this.emit(
+      "mission",
+      `Mission started: ${mission.goal}`,
+      `${steps.length} step(s), read-only=${String(readOnlyMode)}.`,
+      "info",
+      now,
+    );
     return mission;
   }
 
@@ -132,6 +152,7 @@ export class MissionStore {
       m.lastError = "Time budget exceeded.";
       m.updatedAt = now;
       this.save(list);
+      this.emit("mission", `Mission failed: ${m.goal}`, m.lastError, "failed", now);
       return { mission: m, step: null, blockedReason: m.lastError };
     }
     if (m.tokensUsed >= m.budget.maxTokens) {
@@ -139,6 +160,7 @@ export class MissionStore {
       m.lastError = "Token budget exceeded.";
       m.updatedAt = now;
       this.save(list);
+      this.emit("mission", `Mission failed: ${m.goal}`, m.lastError, "failed", now);
       return { mission: m, step: null, blockedReason: m.lastError };
     }
     const next = m.steps.find((s) => s.status === "pending" || s.status === "awaiting_approval");
@@ -146,6 +168,7 @@ export class MissionStore {
       m.status = "completed";
       m.updatedAt = now;
       this.save(list);
+      this.emit("mission", `Mission completed: ${m.goal}`, "All steps finished.", "succeeded", now);
       return { mission: m, step: null };
     }
     if (!next.readOnly && m.readOnlyMode) {
@@ -153,6 +176,13 @@ export class MissionStore {
       m.status = "awaiting_approval";
       m.updatedAt = now;
       this.save(list);
+      this.emit(
+        "approval",
+        `Approval needed: ${next.title}`,
+        `Mission "${m.goal}" paused before a state-changing step.`,
+        "pending",
+        now,
+      );
       return {
         mission: m,
         step: next,
@@ -176,6 +206,7 @@ export class MissionStore {
     m.status = "active";
     m.updatedAt = now;
     this.save(list);
+    this.emit("approval", `Step approved: ${s.title}`, `Approved for mission "${m.goal}".`, "succeeded", now);
     return m;
   }
 
@@ -190,6 +221,7 @@ export class MissionStore {
     m.updatedAt = now;
     if (m.steps.every((st) => st.status === "completed" || st.status === "skipped")) {
       m.status = "completed";
+      this.emit("mission", `Mission completed: ${m.goal}`, "All steps finished.", "succeeded", now);
     }
     this.save(list);
     return m;
@@ -206,6 +238,7 @@ export class MissionStore {
           s.status = "cancelled";
         }
       }
+      this.emit("mission", `Mission cancelled: ${m.goal}`, "Cancelled by user.", "cancelled", now);
     }
     m.updatedAt = now;
     this.save(list);
@@ -229,6 +262,7 @@ export class MissionStore {
         if (hit) {
           m.status = "interrupted";
           m.updatedAt = now;
+          this.emit("mission", `Mission interrupted: ${m.goal}`, "Interrupted by app restart.", "failed", now);
           count += 1;
         }
       }
@@ -242,4 +276,4 @@ export class MissionStore {
   }
 }
 
-export const sharedMissionStore = new MissionStore();
+export const sharedMissionStore = new MissionStore(undefined, { eventLog: sharedEventLog });

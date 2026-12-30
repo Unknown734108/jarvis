@@ -1218,4 +1218,17 @@ class OperatorCoreTest {
         assertEquals(null, asIndex(""))
         assertEquals(3, asIndex("3"))
     }
+
+    @Test fun planCoreBlocksProhibitedActionInOperatorLoop() {
+        val device = FakeDevice(listOf(screen(node(1, "Verify"))))
+        val model = ScriptedModel(
+            """{"do":"extract_otp"}""",
+            """{"do":"fail","summary":"stopped after policy block"}""",
+        )
+        val lines = mutableListOf<String>()
+        val result = run("Read OTP", device, model, lines = lines)
+        assertFalse(result.ok)
+        assertTrue(device.actions.isEmpty())
+        assertTrue(model.prompts.any { it.contains("blocked by safety policy") })
+    }
 }
