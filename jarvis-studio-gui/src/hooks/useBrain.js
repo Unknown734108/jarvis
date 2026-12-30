@@ -281,6 +281,8 @@ function toBrainConfig(stored) {
     calendarSync: stored.calendarSync !== false,
     // Same convention — falling back to a working model is the default.
     autoSwitchModels: stored.autoSwitchModels !== false,
+    personality: stored.personality || undefined,
+    usageLimits: stored.usageLimits || undefined,
   };
 }
 
@@ -1607,6 +1609,8 @@ export function useBrain() {
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: stored.tts === "elevenlabs" ? "elevenlabs" : "android",
       elevenlabs_voice_id: stored.elevenlabsVoiceId || "",
+      personality: stored.personality || undefined,
+      usage_limits: stored.usageLimits || undefined,
       platform: "android",
       provider: cfg.tier,
       model: cfg.model,
@@ -2105,6 +2109,35 @@ export function useBrain() {
         if (cfg.tts === "android" || cfg.tts === "elevenlabs") next.tts = cfg.tts;
         if (typeof cfg.elevenlabs_voice_id === "string")
           next.elevenlabsVoiceId = cfg.elevenlabs_voice_id.trim();
+        if (cfg.personality && typeof cfg.personality === "object") {
+          const mode = cfg.personality.mode;
+          const validMode =
+            mode === "witty" ||
+            mode === "professional" ||
+            mode === "concise" ||
+            mode === "companion"
+              ? mode
+              : "witty";
+          next.personality = {
+            identity: cfg.personality.identity === "JARVIS" ? "JARVIS" : "ASTRA",
+            mode: validMode,
+            honorific:
+              typeof cfg.personality.honorific === "string"
+                ? cfg.personality.honorific.trim().slice(0, 32)
+                : "",
+          };
+        }
+        if (cfg.usage_limits && typeof cfg.usage_limits === "object") {
+          const cleanLimits = {};
+          for (const [k, v] of Object.entries(cfg.usage_limits)) {
+            if (!v || typeof v !== "object") continue;
+            cleanLimits[k] = {
+              dailyRequests: Math.max(0, Math.round(Number(v.dailyRequests) || 0)),
+              dailyTtsCharacters: Math.max(0, Math.round(Number(v.dailyTtsCharacters) || 0)),
+            };
+          }
+          next.usageLimits = cleanLimits;
+        }
         saveStored(next);
         return next;
       });

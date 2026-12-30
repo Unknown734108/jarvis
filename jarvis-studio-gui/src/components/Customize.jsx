@@ -13,30 +13,36 @@ import { IS_MOBILE } from "../hooks/useAssistant";
 import { DEFAULT_LOOK, moveInColumn, THEMES } from "../brain/mobile/screenConfig";
 
 const SWATCHES = [
+  "astra",
+  "pink",
+  "magenta",
+  "purple",
   "cyan",
   "blue",
   "amber",
   "gold",
   "red",
   "green",
-  "purple",
-  "magenta",
-  "pink",
   "orange",
   "white",
 ];
 
-// The built-in presets (screenConfig.SCREEN_PRESETS): they keep your colours.
+// The built-in presets (screenConfig.SCREEN_PRESETS).
 const BUILT_IN = [
   {
-    id: "modern",
-    label: "Modern",
-    look: { font: "clean", corners: 14, glow: 40, cards: "clean", core: "orb", gauges: "bars" },
+    id: "astra",
+    label: "ASTRA",
+    look: { font: "clean", corners: 18, glow: 55, cards: "clean", core: "blip", gauges: "bars" },
   },
   {
-    id: "ironman",
-    label: "Iron Man",
-    look: { font: "hud", corners: 3, glow: 100, cards: "hud", core: "reactor", gauges: "rings" },
+    id: "obsidian",
+    label: "Obsidian",
+    look: { font: "clean", corners: 14, glow: 20, cards: "clean", core: "blip", gauges: "bars" },
+  },
+  {
+    id: "modern",
+    label: "Classic",
+    look: { font: "clean", corners: 14, glow: 40, cards: "clean", core: "orb", gauges: "bars" },
   },
 ];
 const LOOK_KEYS = [
@@ -65,16 +71,16 @@ const CHOICES = [
     key: "cards",
     label: "Cards",
     options: [
-      ["clean", "Clean"],
-      ["hud", "HUD"],
+      ["clean", "Glass"],
+      ["hud", "Framed"],
     ],
   },
   {
     key: "core",
-    label: "Centrepiece",
+    label: "Companion",
     options: [
+      ["blip", "Blip"],
       ["orb", "Orb"],
-      ["reactor", "Arc reactor"],
     ],
   },
   {
@@ -87,9 +93,9 @@ const CHOICES = [
   },
 ];
 const BACKGROUNDS = [
+  { id: "aurora", label: "Aurora" },
   { id: "grid", label: "Grid" },
   { id: "solid", label: "Glow" },
-  { id: "aurora", label: "Aurora" },
   { id: "minimal", label: "Minimal" },
 ];
 const DENSITIES = [

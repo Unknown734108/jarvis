@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Icon from "./Icon";
-import Orb from "../hud/Orb";
+import AstraBlip from "./AstraBlip";
+import AstraLogo from "./AstraLogo";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { checkKey } from "../brain/providers/models";
 import { extractProjectId } from "../brain/providers/vertexAuth";
@@ -224,8 +225,9 @@ export default function MobileOnboarding({ onSave, onExplore }) {
       <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title">
         <div className="ob-inner ob-inner--intro">
           <header className="ob-hero">
-            <div className="ob-orb">
-              <Orb label="ASTRA" />
+            <div className="astra-about-marks" style={{ justifyContent: "center", marginBottom: 14 }}>
+              <AstraLogo size={34} />
+              <AstraBlip status="idle" size={52} />
             </div>
             <div className="ob-word">ASTRA</div>
             <h1 id="ob-title" className="ob-title">

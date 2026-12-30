@@ -20,6 +20,14 @@ import Icon from "./Icon";
 import EcosystemHealth from "./EcosystemHealth";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
+import AstraBlip from "./AstraBlip";
+import AboutSheet from "./AboutSheet";
+import PersonalityPanel from "./settings/PersonalityPanel";
+import DirectConnectPanel from "./settings/DirectConnectPanel";
+import UsageMonitorPanel from "./settings/UsageMonitorPanel";
+import AuditLogPanel from "./settings/AuditLogPanel";
+import { DEFAULT_PERSONALITY } from "../brain/personality";
+import { sharedUsageTracker } from "../brain/usageTracker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 
@@ -354,6 +362,12 @@ export default function Settings({
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
   const [wakePhrase, setWakePhrase] = useState(normalizeWakeIdentity(sysInfo.wake_phrase));
+  const [personality, setPersonality] = useState(() => ({
+    ...DEFAULT_PERSONALITY,
+    ...(sysInfo.personality || {}),
+  }));
+  const [usageLimits, setUsageLimits] = useState(() => sysInfo.usage_limits || {});
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [autoSwitch, setAutoSwitch] = useState(sysInfo.auto_switch_models !== false);
@@ -472,6 +486,8 @@ export default function Settings({
       provider_mode: providerMode,
     };
     cfg.auto_switch_models = autoSwitch;
+    cfg.personality = personality;
+    cfg.usage_limits = usageLimits;
     if (IS_MOBILE) cfg.wake_word = wakeWordOn;
     if (IS_MOBILE) cfg.wake_phrase = wakePhrase;
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
@@ -1638,7 +1654,7 @@ export default function Settings({
         title: "Interface",
         icon: "layout",
         desc: "The home screen's look and layout.",
-        words: "home screen customize theme iron man look cards",
+        words: "home screen customize theme astra obsidian blip look cards appearance",
         value: "",
         tone: null,
         body: (
@@ -1646,7 +1662,7 @@ export default function Settings({
             <ActionRow
               icon="palette"
               title="Customize the home screen"
-              desc="Theme, colours, Modern or Iron Man, background, and which cards show."
+              desc="ASTRA or Obsidian presets, Blip companion, colours, background, and card layout."
               onClick={onOpenCustomize}
             />
           </Group>
@@ -1712,6 +1728,54 @@ export default function Settings({
     ],
     [
       {
+        id: "personality",
+        title: "Personality & Mode",
+        icon: "sparkle",
+        desc: "Configure ASTRA’s tone, mode, and optional form of address.",
+        words: "personality tone witty professional concise companion identity",
+        value: personality.mode.charAt(0).toUpperCase() + personality.mode.slice(1),
+        tone: "on",
+        body: <PersonalityPanel value={personality} onChange={setPersonality} />,
+      },
+      IS_MOBILE && {
+        id: "direct_connect",
+        title: "Direct Connect Calling",
+        icon: "phoneCall",
+        desc: "Same-device call awareness, permissions, and honest capability status.",
+        words: "phone call incoming reject answer direct connect telecom",
+        value: "Android",
+        tone: "off",
+        body: <DirectConnectPanel />,
+      },
+      {
+        id: "usage",
+        title: "Usage & Safety Caps",
+        icon: "chart",
+        desc: "Real tracked requests, estimated tokens, TTS chars, and daily caps.",
+        words: "usage cost tokens budget quota limits elevenlabs gemini groq",
+        value: (() => {
+          const snap = sharedUsageTracker.snapshot();
+          const today = new Date().toISOString().slice(0, 10);
+          const total = Object.values(snap).reduce(
+            (sum, r) => sum + (r?.date === today ? Number(r.requests || 0) : 0),
+            0,
+          );
+          return `${total} req today`;
+        })(),
+        tone: "on",
+        body: <UsageMonitorPanel limits={usageLimits} onChangeLimits={setUsageLimits} />,
+      },
+      {
+        id: "audit",
+        title: "Action Audit Log",
+        icon: "shield",
+        desc: "Redacted history of AUTO / CONFIRM / DENIED action decisions.",
+        words: "safety security audit log history permissions privacy",
+        value: "",
+        tone: null,
+        body: <AuditLogPanel />,
+      },
+      {
         id: "diagnostics",
         title: "Ecosystem Health",
         icon: "wrench",
@@ -1721,17 +1785,37 @@ export default function Settings({
         tone: null,
         body: diagnosticsPage,
       },
+      {
+        id: "about",
+        title: "About ASTRA",
+        icon: "info",
+        desc: "Identity, version, wake-word provenance, and MADE BY ASTRO.",
+        words: "about version license astro provenance model",
+        value: "MADE BY ASTRO",
+        tone: "on",
+        body: (
+          <Group title="Product & Creator">
+            <ActionRow
+              icon="sparkle"
+              title="Open About ASTRA"
+              desc="View version, architecture, wake-word model provenance, and attributions."
+              onClick={() => setAboutOpen(true)}
+            />
+          </Group>
+        ),
+      },
     ],
   ]
     .flat()
     .filter(Boolean);
-  // The desktop's Settings groups, in its order.
   const byId = Object.fromEntries(pages.map((pg) => [pg.id, pg]));
   const sections = [
-    ["Intelligence", ["models", "keys", "routing", "automation", "skills"]],
-    ["Experience", ["voice", "gestures", "interface", "files", "location", "calendar"]],
-    ["Connections", ["linked"]],
-    ["System", ["diagnostics"]],
+    ["Intelligence & Voice", ["models", "routing", "voice", "personality", "keys"]],
+    [
+      "Memory, Automation & Calling",
+      ["skills", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
+    ],
+    ["System & Appearance", ["interface", "usage", "audit", "diagnostics", "about"]],
   ]
     .map(([label, ids]) => ({ label, items: ids.map((id) => byId[id]).filter(Boolean) }))
     .filter((g) => g.items.length);
@@ -1747,6 +1831,11 @@ export default function Settings({
         .filter((g) => g.items.length)
     : sections;
   const drilled = !wide && current;
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayReqTotal = Object.values(sharedUsageTracker.snapshot()).reduce(
+    (sum, r) => sum + (r?.date === todayKey ? Number(r.requests || 0) : 0),
+    0,
+  );
 
   return (
     <div className="settings-overlay" onClick={onClose}>
@@ -1764,7 +1853,13 @@ export default function Settings({
               <span>Settings</span>
             </button>
           ) : (
-            <h2 className="sp-title">Settings</h2>
+            <div className="sp-hdr-lead-wrap">
+              <AstraBlip status="idle" size={34} interactive={false} />
+              <div className="sp-hdr-txt">
+                <h2 className="sp-title">Settings</h2>
+                <p className="sp-sub">ASTRA System &amp; Preferences</p>
+              </div>
+            </div>
           )}
           <button type="button" className="sp-close" onClick={onClose} aria-label="Close settings">
             <Icon name="close" size={18} />
@@ -1775,6 +1870,26 @@ export default function Settings({
         <div className="sp-body" key={wide ? "wide" : page || "index"}>
           {(wide || !current) && (
             <nav className="sp-nav" aria-label="Settings sections">
+              <div className="astra-settings-hero">
+                <div className="astra-settings-hero-top">
+                  <strong>ASTRA · {IS_MOBILE ? "Android" : "Desktop"}</strong>
+                  <span className="astra-chip astra-chip--pink">{todayReqTotal} req today</span>
+                </div>
+                <div className="astra-settings-hero-chips">
+                  <span className={`astra-chip ${wakeWordOn ? "astra-chip--cyan" : ""}`}>
+                    <span className="astra-dot" />
+                    {wakeWordOn
+                      ? wakePhrase === "jarvis"
+                        ? "Hey Jarvis ON"
+                        : "Hey Astra ON"
+                      : "Wake word OFF"}
+                  </span>
+                  <span className={`astra-chip ${keyCount ? "astra-chip--ok" : "astra-chip--warn"}`}>
+                    <span className="astra-dot" />
+                    {keyCount ? `${keyCount} key${keyCount === 1 ? "" : "s"} connected` : "No keys"}
+                  </span>
+                </div>
+              </div>
               <label className="sp-search sp-nav-search">
                 <Icon name="search" size={16} />
                 <input
@@ -1798,7 +1913,7 @@ export default function Settings({
                         key={p.id}
                         className={`sp-nav-row ${p.id === page ? "is-current" : ""}`}
                         aria-current={p.id === page ? "page" : undefined}
-                        onClick={() => setPage(p.id)}
+                        onClick={() => (p.id === "about" ? setAboutOpen(true) : setPage(p.id))}
                       >
                         <Icon name={p.icon} size={18} className="sp-nav-ico" />
                         <span className="sp-nav-title">{p.title}</span>
@@ -1840,6 +1955,7 @@ export default function Settings({
           </button>
         </footer>
       </div>
+      <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} wakePhrase={wakePhrase} />
     </div>
   );
 }

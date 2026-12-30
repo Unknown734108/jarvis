@@ -20,6 +20,7 @@ export default function Sheet({
   open,
   title,
   sub,
+  headerLead,
   onClose,
   onBack,
   backLabel,
@@ -56,9 +57,12 @@ export default function Sheet({
               <span>{backLabel || title}</span>
             </button>
           ) : (
-            <div className="sp-hdr-txt">
-              <h2 className="sp-title">{title}</h2>
-              {sub && <p className="sp-sub">{sub}</p>}
+            <div className="sp-hdr-lead-wrap">
+              {headerLead}
+              <div className="sp-hdr-txt">
+                <h2 className="sp-title">{title}</h2>
+                {sub && <p className="sp-sub">{sub}</p>}
+              </div>
             </div>
           )}
           <div className="sp-hdr-actions">

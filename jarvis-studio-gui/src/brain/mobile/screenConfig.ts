@@ -48,17 +48,26 @@ const KEY = "jarvis.android.screen.v1";
 // background alone; a saved one carries every key in LOOK_KEYS. None of them touch
 // the layout (panels, order, density).
 export const SCREEN_PRESETS: Record<string, ScreenLook> = {
+  astra: { font: "clean", corners: 18, glow: 55, cards: "clean", core: "blip", gauges: "bars" },
+  obsidian: {
+    font: "clean",
+    corners: 14,
+    glow: 20,
+    cards: "clean",
+    core: "blip",
+    gauges: "bars",
+  },
   modern: { font: "clean", corners: 14, glow: 40, cards: "clean", core: "orb", gauges: "bars" },
   ironman: { font: "hud", corners: 3, glow: 100, cards: "hud", core: "reactor", gauges: "rings" },
 };
 // The look before anything is changed (the store keeps only what was changed).
 export const DEFAULT_LOOK: ScreenLook & { density: string } = {
-  accent: "#00e5ff",
-  accent2: "#6fe9ff",
-  rgb: [0, 229, 255],
-  background: "grid",
+  accent: "#ff3da5",
+  accent2: "#00e5ff",
+  rgb: [255, 61, 165],
+  background: "aurora",
   density: "normal",
-  ...SCREEN_PRESETS.modern,
+  ...SCREEN_PRESETS.astra,
 };
 const LOOK_KEYS = [
   "accent",
@@ -73,8 +82,12 @@ const LOOK_KEYS = [
   "gauges",
 ] as const;
 
-// Named accent themes → [accent, accent2] (the desktop's actions._THEMES).
+// Named accent themes → [accent, accent2].
 export const THEMES: Record<string, [string, string]> = {
+  astra: ["#ff3da5", "#00e5ff"],
+  pink: ["#ff3da5", "#ff77c8"],
+  magenta: ["#ff5cf0", "#ffa9f6"],
+  purple: ["#a872ff", "#cdaaff"],
   cyan: ["#00e5ff", "#6fe9ff"],
   blue: ["#3b82f6", "#93c5fd"],
   amber: ["#ffb648", "#ffd591"],
@@ -83,9 +96,6 @@ export const THEMES: Record<string, [string, string]> = {
   crimson: ["#ff2d55", "#ff8095"],
   green: ["#22e39a", "#8bf0cb"],
   lime: ["#9ee64d", "#caf29a"],
-  purple: ["#a872ff", "#cdaaff"],
-  magenta: ["#ff5cf0", "#ffa9f6"],
-  pink: ["#ff77c8", "#ffb3e0"],
   orange: ["#ff8a3d", "#ffbb85"],
   white: ["#e8f4ff", "#ffffff"],
 };
@@ -94,7 +104,7 @@ const CHOICES: Record<string, readonly string[]> = {
   background: ["grid", "solid", "aurora", "minimal", "image"],
   font: ["clean", "hud"],
   cards: ["clean", "hud"],
-  core: ["orb", "reactor"],
+  core: ["blip", "orb", "reactor"],
   gauges: ["bars", "rings"],
 };
 const RANGES: Record<string, [number, number]> = { corners: [0, 24], glow: [0, 100] };
@@ -120,11 +130,13 @@ export function matchTheme(value: unknown): [string, string] | null {
   return word ? THEMES[word] : null;
 }
 
-/** "Iron Man" / "modern" as said → a built-in preset id. */
+/** Style name as said → a built-in preset id (legacy keys remain supported). */
 function matchStyle(value: unknown): string {
   const v = String(value ?? "").toLowerCase();
+  if (/\b(obsidian|minimal|stealth|oled|low ?power)\b/.test(v)) return "obsidian";
+  if (/\b(astra|blip|hologram|default)\b/.test(v)) return "astra";
   if (/\b(iron ?man|reactor|helmet|arc|hud|classic|original|stark)\b/.test(v)) return "ironman";
-  if (/\b(modern|orb|simple|clean|calm|default|normal)\b/.test(v)) return "modern";
+  if (/\b(modern|orb|simple|clean|calm|normal)\b/.test(v)) return "modern";
   return "";
 }
 

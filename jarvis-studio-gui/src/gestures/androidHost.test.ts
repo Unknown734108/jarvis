@@ -2,8 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { androidGestureHost } from "./androidHost";
 import { defaults, type Action } from "./engine";
 
+const { webSpeakMock, speakFallbackMock } = vi.hoisted(() => ({
+  webSpeakMock: vi.fn(async () => {}),
+  speakFallbackMock: vi.fn(async ({ text, fallbackSpeak }) => {
+    await fallbackSpeak(text);
+    return { provider: "device", fellBack: false };
+  }),
+}));
 vi.mock("../brain/platform", () => ({ androidPlatform: {} }));
-vi.mock("../brain/platform/webspeech", () => ({ webSpeechTTS: {} }));
+vi.mock("../brain/platform/webspeech", () => ({ webSpeechTTS: { speak: webSpeakMock } }));
+vi.mock("../brain/platform/tts", () => ({
+  speakWithFallback: (...args: unknown[]) => speakFallbackMock(...(args as [never])),
+}));
 vi.mock("../brain/schedule/routines", () => ({ listRoutines: vi.fn(), routineTurn: vi.fn() }));
 
 describe("phone gesture actions", () => {
@@ -61,5 +71,28 @@ describe("phone gesture actions", () => {
       sendScreen: vi.fn(),
     });
     expect(await host.perform("phone.flashlightOn", defaults(), { photo: vi.fn() })).toBe(result);
+  });
+
+  it("routes gesture speech through speakWithFallback with device TTS fallback", async () => {
+    speakFallbackMock.mockClear();
+    webSpeakMock.mockClear();
+    const host = androidGestureHost({
+      listen: vi.fn(),
+      pttStart: vi.fn(),
+      finishListen: vi.fn(),
+      cancelListen: vi.fn(),
+      stopSpeech: vi.fn(),
+      speakFallbackOpts: () => ({ useElevenLabs: true, elevenlabsKey: "sk-test" }),
+      runAction: vi.fn(),
+      pcAction: vi.fn(),
+      sendMessage: vi.fn(),
+      isReady: () => true,
+      order: {},
+      sendScreen: vi.fn(),
+    });
+    const out = await host.speak("Gesture ready.");
+    expect(out).toEqual({ ok: true, summary: "Read aloud." });
+    expect(speakFallbackMock).toHaveBeenCalledTimes(1);
+    expect(webSpeakMock).toHaveBeenCalledWith("Gesture ready.");
   });
 });

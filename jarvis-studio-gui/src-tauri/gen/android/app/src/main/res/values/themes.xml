@@ -3,7 +3,7 @@
     <style name="Theme.jarvis_studio_gui" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- The app's own dark base colour, so launch isn't a white flash before
              the WebView paints. -->
-        <item name="android:windowBackground">#04070D</item>
-        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#04070D</item>
+        <item name="android:windowBackground">#04040A</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#04040A</item>
     </style>
 </resources>

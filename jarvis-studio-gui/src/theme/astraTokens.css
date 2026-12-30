@@ -1,0 +1,150 @@
+/* astraTokens.css — Single source of truth for ASTRA's visual identity.
+ * Deep obsidian void (#04040A), pink/magenta holographic accents (#FF3DA5 / #FF77C8),
+ * subtle electric cyan secondary (#00E5FF), frosted glass depth, and motion tokens.
+ * Loaded before index.css / ui.css / hud/*.css so every surface stays cohesive.
+ */
+
+:root {
+  /* ── Brand Palette ── */
+  --astra-void: #04040a;
+  --astra-depth: #0a0614;
+  --astra-plum: #120b20;
+  --astra-surface: rgba(18, 13, 30, 0.74);
+  --astra-surface-elev: rgba(28, 19, 44, 0.88);
+  --astra-surface-solid: #0f0a19;
+  --astra-surface-soft: rgba(255, 255, 255, 0.035);
+
+  --astra-pink: #ff3da5;
+  --astra-magenta: #ff77c8;
+  --astra-violet: #b266ff;
+  --astra-cyan: #00e5ff;
+  --astra-rose-glow: rgba(255, 61, 165, 0.28);
+  --astra-cyan-glow: rgba(0, 229, 255, 0.24);
+  --astra-grad-holo: linear-gradient(135deg, #ff3da5 0%, #b266ff 55%, #00e5ff 100%);
+  --astra-grad-pink: linear-gradient(135deg, #ff3da5 0%, #ff77c8 100%);
+
+  /* ── Semantic Status ── */
+  --astra-ok: #3ddc97;
+  --astra-warn: #ffb648;
+  --astra-danger: #ff4d6d;
+
+  /* ── Text (WCAG AA tuned on #04040A) ── */
+  --astra-t1: #f5f2fa;
+  --astra-t2: #b4a9c4;
+  --astra-t3: #8c809e;
+
+  /* ── Borders & Glass ── */
+  --astra-line: rgba(255, 255, 255, 0.085);
+  --astra-line-strong: rgba(255, 255, 255, 0.14);
+  --astra-line-pink: rgba(255, 61, 165, 0.34);
+  --astra-line-cyan: rgba(0, 229, 255, 0.28);
+  --astra-blur: 12px;
+
+  /* ── Radii ── */
+  --astra-r-xs: 8px;
+  --astra-r-sm: 12px;
+  --astra-r-md: 18px;
+  --astra-r-lg: 24px;
+  --astra-r-pill: 9999px;
+
+  /* ── Motion ── */
+  --astra-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --astra-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --astra-t-fast: 160ms;
+  --astra-t-med: 240ms;
+
+  /* ── Typography (bundled offline @fontsource) ── */
+  --disp: "Orbitron", "Inter", system-ui, sans-serif;
+  --body: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "Share Tech Mono", "SFMono-Regular", ui-monospace, monospace;
+
+  /* ── Legacy alias bridge so existing CSS sheets adopt ASTRA automatically ── */
+  --bg-base: var(--astra-void);
+  --bg-surface: #0d0916;
+  --bg-elevated: #171124;
+  --accent: var(--astra-pink);
+  --accent-soft: var(--astra-magenta);
+  --accent-dim: color-mix(in srgb, var(--accent) 68%, var(--astra-void));
+  --accent-amber: var(--astra-warn);
+  --amber: var(--astra-warn);
+  --text-pri: var(--astra-t1);
+  --text-sec: var(--astra-t2);
+  --text-muted: var(--astra-t3);
+  --border: var(--astra-line-strong);
+  --border-soft: var(--astra-line);
+  --r: 16px;
+  --r-sm: 11px;
+  --display: var(--body);
+}
+
+/* Pause decorative CSS loops while the WebView is backgrounded (battery & thermals). */
+html.astra-hidden *,
+html.astra-hidden *::before,
+html.astra-hidden *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --astra-t-fast: 0.01ms;
+    --astra-t-med: 0.01ms;
+  }
+}
+
+/* Shared ASTRA glass helpers */
+.astra-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--astra-t3);
+}
+
+.astra-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--astra-r-pill);
+  border: 1px solid var(--astra-line);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--astra-t2);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.astra-chip--ok {
+  border-color: rgba(61, 220, 151, 0.3);
+  background: rgba(61, 220, 151, 0.1);
+  color: #8bf0c3;
+}
+.astra-chip--pink {
+  border-color: var(--astra-line-pink);
+  background: rgba(255, 61, 165, 0.12);
+  color: #ffb3df;
+}
+.astra-chip--cyan {
+  border-color: var(--astra-line-cyan);
+  background: rgba(0, 229, 255, 0.1);
+  color: #9bf3ff;
+}
+.astra-chip--warn {
+  border-color: rgba(255, 182, 72, 0.35);
+  background: rgba(255, 182, 72, 0.12);
+  color: #ffd591;
+}
+.astra-chip--danger {
+  border-color: rgba(255, 77, 109, 0.38);
+  background: rgba(255, 77, 109, 0.14);
+  color: #ffadb9;
+}
+
+.astra-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}

@@ -185,9 +185,9 @@ describe("the look (desktop clean_look / set_screen)", () => {
   it("a theme saved before any change records the default look, colours included", () => {
     expect(patchScreenConfig({ save_preset: "Plain" }).presets?.[0]).toMatchObject({
       name: "Plain",
-      accent: "#00e5ff",
-      background: "grid",
-      core: "orb",
+      accent: "#ff3da5",
+      background: "aurora",
+      core: "blip",
     });
   });
 

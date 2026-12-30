@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useCallback, memo } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import ResponseRenderer from "../components/ResponseRenderer";
 import Icon from "../components/Icon";
+import AstraBlip from "../components/AstraBlip";
 import StateMessage from "../components/StateMessage";
 import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../components/Sheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
@@ -1248,14 +1249,33 @@ export function ChatOverlay({
     );
   }
 
+  const chatSubtitle =
+    status === "listening"
+      ? "Listening · Voice active"
+      : status === "thinking"
+        ? "Thinking…"
+        : status === "working"
+          ? "Processing…"
+          : status === "speaking"
+            ? "Speaking"
+            : conversationMode
+              ? "Voice mode on"
+              : messages.length
+                ? `${messages.length} message${messages.length === 1 ? "" : "s"}`
+                : "Ready when you are";
+
   return (
     <Sheet
       open={open}
-      title="Conversation"
-      sub={
-        messages.length
-          ? `${messages.length} message${messages.length === 1 ? "" : "s"} in this chat`
-          : "A new chat"
+      title="ASTRA"
+      sub={chatSubtitle}
+      headerLead={
+        <AstraBlip
+          status={status}
+          size={38}
+          onClick={busy && onStop ? onStop : onListen}
+          label={busy ? "Stop ASTRA" : status === "listening" ? "Stop and send" : "Talk to ASTRA"}
+        />
       }
       onClose={onClose}
       className="sp--chat"
@@ -1289,6 +1309,15 @@ export function ChatOverlay({
       footer={
         <div className="cv-foot-stack">
           {agentMode && <AgentRow active={activeAgent} pcPaired={pcPaired} onPick={onPickAgent} />}
+          {(status === "listening" || status === "speaking" || status === "thinking" || status === "working") && (
+            <div className={`cv-wave cv-wave--${status}`} aria-hidden="true">
+              <span className="cv-wave-line" />
+              <span className="cv-wave-bars">
+                <i /><i /><i /><i /><i /><i /><i /><i /><i />
+              </span>
+              <span className="cv-wave-line" />
+            </div>
+          )}
           <div className="cv-compose">
             {onUpload && (
               <>
@@ -1321,7 +1350,7 @@ export function ChatOverlay({
               placeholder={
                 agentMode && activeAgent !== "auto"
                   ? `Message the ${agentById(activeAgent).name} agent`
-                  : "Message ASTRA (@ picks an agent)"
+                  : "Reply or speak to ASTRA…"
               }
               aria-label="Message ASTRA"
             />
@@ -1366,9 +1395,14 @@ export function ChatOverlay({
         {/* Until you've said something — the launch greeting alone used to hide these. */}
         {!messages.some((m) => m.role === "user") && (
           <div className="cv-empty">
-            {messages.length === 0 && <p className="cv-empty-title">Standing by, sir.</p>}
+            {messages.length === 0 && (
+              <>
+                <AstraBlip status={status} size={52} interactive={false} />
+                <p className="cv-empty-title">ASTRA is standing by.</p>
+              </>
+            )}
             <p className="sp-desc">
-              Ask me anything — type below, tap the mic, or say “Hey Astra”.
+              Type below, tap the mic, or say “Hey Astra”.
             </p>
             <div className="cv-starters">
               {STARTERS.map((t) => (

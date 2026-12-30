@@ -1,0 +1,351 @@
+/* AstraBlip.css — Lightweight GPU-only animations (transform & opacity only)
+ * for ASTRA's compact 48–52 dp holographic companion.
+ */
+
+.astra-blip {
+  --blip-size: 50px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--blip-size) + 6px);
+  height: calc(var(--blip-size) + 6px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+.astra-blip:focus-visible {
+  outline: 2px solid var(--astra-cyan, #00e5ff);
+  outline-offset: 2px;
+}
+
+.blip-svg {
+  position: relative;
+  z-index: 2;
+  width: var(--blip-size);
+  height: var(--blip-size);
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(255, 61, 165, 0.36));
+  transition: transform 180ms var(--astra-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.blip-mouth {
+  fill: none;
+  stroke: #ffd1ee;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.blip-talk-mouth {
+  fill: #ff77c8;
+  transform-origin: 26px 30.6px;
+  animation: blip-talk 280ms ease-in-out infinite alternate;
+}
+
+.blip-aura {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 61, 165, 0.32) 0%,
+    rgba(178, 102, 255, 0.14) 44%,
+    transparent 72%
+  );
+  animation: blip-breathe 4.4s ease-in-out infinite;
+}
+
+.blip-ripple {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 61, 165, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.blip-ripple--2 {
+  border-color: rgba(0, 229, 255, 0.65);
+}
+
+.blip-orbit {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 229, 255, 0.7);
+  border-top-color: #ff3da5;
+  border-right-color: transparent;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── 1. IDLE ── */
+.astra-blip--idle .blip-svg {
+  animation: blip-float 4.6s ease-in-out infinite;
+}
+.astra-blip--idle .blip-eyes {
+  transform-origin: 26px 24.8px;
+  animation: blip-blink 5.4s ease-in-out infinite;
+}
+.astra-blip--idle .blip-idle-spark {
+  animation: blip-twinkle 3.2s ease-in-out infinite;
+}
+
+/* ── 2. LISTENING ── */
+.astra-blip--listening .blip-svg {
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45));
+}
+.astra-blip--listening .blip-ripple {
+  animation: blip-ripple 1.8s ease-out infinite;
+}
+.astra-blip--listening .blip-ripple--2 {
+  animation-delay: 0.9s;
+}
+.astra-blip--listening .blip-aura {
+  background: radial-gradient(
+    circle,
+    rgba(0, 229, 255, 0.3) 0%,
+    rgba(255, 61, 165, 0.2) 48%,
+    transparent 74%
+  );
+}
+
+/* ── 3. THINKING ── */
+.astra-blip--thinking .blip-orbit {
+  opacity: 1;
+  animation: blip-spin 1.6s linear infinite;
+}
+.astra-blip--thinking .blip-svg {
+  animation: blip-tilt 2.4s ease-in-out infinite alternate;
+}
+
+/* ── 4. PROCESSING ── */
+.astra-blip--processing .blip-orbit {
+  opacity: 1;
+  border-style: solid;
+  border-color: rgba(255, 61, 165, 0.22);
+  border-top-color: #00e5ff;
+  border-bottom-color: #ff3da5;
+  animation: blip-spin 2.2s linear infinite;
+}
+.astra-blip--processing .blip-svg {
+  animation: blip-pulse-scale 1.6s ease-in-out infinite;
+}
+
+/* ── 5. SPEAKING ── */
+.astra-blip--speaking .blip-svg {
+  animation: blip-bob 0.56s ease-in-out infinite alternate;
+}
+.blip-eq {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 10px;
+  z-index: 3;
+  pointer-events: none;
+}
+.blip-eq i {
+  display: block;
+  width: 2.5px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff77c8, #00e5ff);
+  transform-origin: center;
+  animation: blip-eq-bar 0.5s ease-in-out infinite alternate;
+}
+.blip-eq i:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.blip-eq i:nth-child(3) {
+  animation-delay: 0.22s;
+}
+.blip-eq i:nth-child(4) {
+  animation-delay: 0.14s;
+}
+.blip-eq i:nth-child(5) {
+  animation-delay: 0.05s;
+}
+
+/* ── 6. ATTENTION ── */
+.astra-blip--attention .blip-svg {
+  animation: blip-nudge 2.6s ease-in-out infinite;
+}
+.astra-blip--attention .blip-badge {
+  transform-origin: 41.5px 13.5px;
+  animation: blip-pulse-scale 1.3s ease-in-out infinite;
+}
+
+/* ── 7. TAPPED ── */
+.astra-blip--tapped .blip-svg {
+  animation: blip-bounce 560ms cubic-bezier(0.2, 0.9, 0.25, 1.3) both;
+}
+.astra-blip--tapped .blip-sparkles {
+  transform-origin: 26px 26px;
+  animation: blip-spark-burst 580ms ease-out both;
+}
+
+/* ── Keyframes (transform + opacity only) ── */
+@keyframes blip-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes blip-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes blip-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes blip-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes blip-ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+@keyframes blip-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes blip-tilt {
+  from {
+    transform: rotate(-4deg) translateY(-1px);
+  }
+  to {
+    transform: rotate(4deg) translateY(1px);
+  }
+}
+@keyframes blip-pulse-scale {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+@keyframes blip-bob {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(-1.8px) scale(1.03);
+  }
+}
+@keyframes blip-talk {
+  from {
+    transform: scaleY(0.45);
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+@keyframes blip-eq-bar {
+  from {
+    transform: scaleY(0.28);
+    opacity: 0.65;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes blip-nudge {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  78% {
+    transform: translateY(-2.5px) rotate(-3deg);
+  }
+  86% {
+    transform: translateY(-1.5px) rotate(3deg);
+  }
+}
+@keyframes blip-bounce {
+  0% {
+    transform: scale(1);
+  }
+  26% {
+    transform: scale(0.88, 0.94);
+  }
+  58% {
+    transform: scale(1.1, 1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes blip-spark-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astra-blip *,
+  .astra-blip::before,
+  .astra-blip::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .blip-ripple {
+    opacity: 0;
+  }
+  .astra-blip--listening .blip-ripple--1 {
+    opacity: 0.5;
+  }
+}

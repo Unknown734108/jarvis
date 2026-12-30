@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import AstraLogo from "./AstraLogo";
+import AstraBlip from "./AstraBlip";
 import "./setup-progress.css";
 
 export default function BootOverlay({
@@ -26,6 +28,10 @@ export default function BootOverlay({
         aria-modal="true"
         aria-labelledby="boot-title"
       >
+        <div className="astra-about-marks" style={{ justifyContent: "center", marginBottom: 10 }}>
+          <AstraLogo size={30} />
+          <AstraBlip status={secs < 40 ? "processing" : "attention"} size={48} interactive={false} />
+        </div>
         <div className="setup-kicker">
           {secs < 40 ? "Starting" : "Connection needs attention"}
         </div>

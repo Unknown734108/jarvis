@@ -22,8 +22,18 @@ import BrowserPanel from "./components/BrowserPanel";
 import ControlOverlay from "./components/ControlOverlay";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
+import "./theme/astraTokens.css";
 import "./index.css";
 import "./ui.css";
+import "./theme/astraSkin.css";
+
+// Pause decorative CSS loops when the WebView is backgrounded to save battery & thermals.
+if (typeof document !== "undefined") {
+  const syncHidden = () =>
+    document.documentElement.classList.toggle("astra-hidden", document.hidden);
+  syncHidden();
+  document.addEventListener("visibilitychange", syncHidden);
+}
 
 // Both windows load the same page. Detect which one we are by reading the
 // Tauri-injected window label. Falls back to "main" in browser dev mode.

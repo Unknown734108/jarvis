@@ -16,6 +16,8 @@ import "./ironman.css";
 import "./responsive.css";
 import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
+import AstraBlip from "../components/AstraBlip";
+import AstraLogo from "../components/AstraLogo";
 import Icon from "../components/Icon";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
 import {
@@ -42,15 +44,15 @@ import { stripMarkdownForSpeech } from "../brain/formatting";
 const STATUS_TEXT = {
   idle: [
     "Standing by",
-    IS_MOBILE ? "Say “Hey Astra”, or tap the orb." : "Say “Hey Astra”, or click the orb.",
+    IS_MOBILE ? "Say “Hey Astra”, or tap Blip." : "Say “Hey Astra”, or click Blip.",
   ],
   listening: [
     "Listening…",
-    IS_MOBILE ? "Go ahead. Tap the orb when you're done." : "Go ahead. Click the orb to cancel.",
+    IS_MOBILE ? "Go ahead. Tap to send." : "Go ahead. Click to cancel.",
   ],
-  thinking: ["Thinking…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
-  speaking: ["Speaking", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
-  working: ["Working on it…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
+  thinking: ["Thinking…", IS_MOBILE ? "Tap to stop." : "Click to stop."],
+  speaking: ["Speaking", IS_MOBILE ? "Tap to stop." : "Click to stop."],
+  working: ["Processing…", IS_MOBILE ? "Tap to stop." : "Click to stop."],
 };
 
 const STARTERS = [
@@ -144,7 +146,7 @@ const NAV = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "memory", label: "Memory", icon: "memory" },
   { id: "skills", label: "Skills", icon: "skills" },
-  { id: "caps", label: "Capabilities", icon: "caps" },
+  { id: "caps", label: "Caps", icon: "grid" },
 ];
 
 export function JarvisHUD({
@@ -247,18 +249,20 @@ export function JarvisHUD({
     left: ["system", "power", "agenda"],
     right: ["weather", "network", "terminal"],
   };
-  const background = sc.background || "grid";
+  const background = sc.background || "aurora";
   const density = sc.density || "normal";
   const hudCards = sc.cards === "hud";
   const reactor = sc.core === "reactor";
+  const useOrb = sc.core === "orb";
+  const useBlip = !reactor && !useOrb;
   const Core = reactor ? Reactor : Orb;
   const rings = sc.gauges === "rings";
   const agentMode = Boolean(sysInfo?.agent_mode);
   const lookStyle = {
     "--ac": c.accent,
     "--ac2": c.accent2,
-    "--h-r": `${sc.corners ?? 14}px`,
-    "--glow": (sc.glow ?? 40) / 100,
+    "--h-r": `${sc.corners ?? 18}px`,
+    "--glow": (sc.glow ?? 55) / 100,
     // the store only keeps a base64 image data: URL, so it can't break out of url("")
     ...(background === "image" && sc.image ? { "--bg-img": `url("${sc.image}")` } : {}),
   };
@@ -326,9 +330,19 @@ export function JarvisHUD({
   const shownStatus = status === "idle" && activeTask ? "working" : status;
   const [title, orbHint] = STATUS_TEXT[shownStatus] || STATUS_TEXT.idle;
   const wakeOff = IS_MOBILE && shownStatus === "idle" && sysInfo?.wake_word === false;
-  const hint = (wakeOff ? "Tap the orb to talk." : orbHint).replace(
-    "the orb",
-    reactor ? "the reactor" : "the orb",
+  const wakeLabel =
+    sysInfo?.wake_phrase === "jarvis"
+      ? "Hey Jarvis"
+      : sysInfo?.wake_phrase === "both"
+        ? "Hey Astra / Jarvis"
+        : "Hey Astra";
+  const hint = (
+    wakeOff
+      ? "Wake word off — tap Blip or mic to talk."
+      : orbHint
+  ).replace(
+    "Blip",
+    reactor ? "the reactor" : useOrb ? "the orb" : "Blip",
   );
   const busy = shownStatus !== "idle" && shownStatus !== "listening";
   const lastReplyAt = messages.map((m) => m.role === "jarvis").lastIndexOf(true);
@@ -352,7 +366,7 @@ export function JarvisHUD({
 
   return (
     <div
-      className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? " home--phone" : ""}`}
+      className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${useBlip ? " home--blip" : ""}${IS_MOBILE ? " home--phone" : ""}`}
       style={lookStyle}
     >
       <div className="home-bg" aria-hidden="true" />
@@ -361,7 +375,7 @@ export function JarvisHUD({
       <header className="home-top">
         {!IS_MOBILE && <button type="button" className="home-hands-free" onClick={onOpenHandsFree}>Hands-free</button>}
         <div className="home-brand">
-          <span className="home-logo" aria-hidden />
+          <AstraLogo size={22} className="home-logo-svg" />
           <span className="home-name">ASTRA</span>
           {!IS_MOBILE && (
             <button
@@ -417,18 +431,33 @@ export function JarvisHUD({
         </aside>
 
         <section className="home-hero" aria-label="ASTRA">
-          <HeroClock />
-          <Core
-            status={shownStatus}
-            rgb={c.rgb}
-            onClick={busy ? onStop : onListen}
-            label={busy ? "Stop" : "Talk to ASTRA"}
-          />
+          <div className={`hero-top-row${useBlip ? " hero-top-row--blip" : ""}`}>
+            <HeroClock />
+            {useBlip ? (
+              <AstraBlip
+                status={shownStatus}
+                attention={unread && shownStatus === "idle"}
+                size={50}
+                onClick={busy ? onStop : onListen}
+                label={busy ? "Stop ASTRA" : status === "listening" ? "Stop and send" : "Talk to ASTRA"}
+              />
+            ) : (
+              <Core
+                status={shownStatus}
+                rgb={c.rgb}
+                onClick={busy ? onStop : onListen}
+                label={busy ? "Stop" : "Talk to ASTRA"}
+              />
+            )}
+          </div>
           <div className="hero-status" role="status">
             {hudCards && <Waveform status={shownStatus} />}
-            <div className={`hero-title hero-title--${shownStatus}`}>
+            <div className={`hero-status-pill hero-title--${shownStatus}`}>
               <span className="hero-dot" />
-              {title}
+              <span className="hero-pill-text">
+                {title}
+                {shownStatus === "idle" && IS_MOBILE && !wakeOff ? ` · ${wakeLabel}` : ""}
+              </span>
             </div>
             <div className="hero-hint">
               {shownStatus === "working" && activeTask?.goal ? activeTask.goal : hint}

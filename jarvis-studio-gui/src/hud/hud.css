@@ -3,13 +3,13 @@
    Tokens are the desktop's neutral surfaces; the accent is --ac / --ac2 on .hud. */
 
 :root {
-  --bg-0: #0a0c10;
-  --bg-1: #0e1116;
-  --line: rgba(255, 255, 255, 0.07);
-  --txt: #e8edf2;
-  --txt-2: #9ba6b2;
-  --txt-3: #67717c;
-  --amber: #ffb648;
+  --bg-0: var(--astra-void, #04040a);
+  --bg-1: var(--astra-depth, #0a0614);
+  --line: var(--astra-line, rgba(255, 255, 255, 0.085));
+  --txt: var(--astra-t1, #f5f2fa);
+  --txt-2: var(--astra-t2, #b4a9c4);
+  --txt-3: var(--astra-t3, #8c809e);
+  --amber: var(--astra-warn, #ffb648);
   --mono: "Share Tech Mono", ui-monospace, monospace;
   --disp: "Orbitron", "Inter", sans-serif;
   --body: "Inter", system-ui, sans-serif;
@@ -31,8 +31,8 @@
   color: var(--txt);
   font-family: var(--body);
   font-size: 15px;
-  --ac: #00e5ff;
-  --ac2: #6fe9ff;
+  --ac: var(--astra-pink, #ff3da5);
+  --ac2: var(--astra-cyan, #00e5ff);
 }
 
 /* Lock page scroll while a full-screen menu is open. */

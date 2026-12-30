@@ -1,0 +1,669 @@
+/* astraSkin.css — Unified Phase 1 visual language for ASTRA.
+ * Obsidian #04040A, pink/magenta #FF3DA5/#FF77C8, subtle cyan #00E5FF.
+ * GPU-composited animations only, capped backdrop-filter blur (12px) for smooth
+ * 90 Hz rendering on Samsung Galaxy A33 5G (SM-A336E, Mali-G68).
+ */
+
+/* ── Global Obsidian Shell ── */
+html,
+body,
+#root {
+  background: var(--astra-void);
+  color: var(--astra-t1);
+}
+
+.hud.home {
+  --h-bg: var(--astra-void);
+  --h-card: var(--astra-surface);
+  --h-line: var(--astra-line);
+  --h-line-2: var(--astra-line-strong);
+  --h-t1: var(--astra-t1);
+  --h-t2: var(--astra-t2);
+  --h-t3: var(--astra-t3);
+  background:
+    radial-gradient(60% 45% at 88% 4%, rgba(255, 61, 165, 0.14), transparent 72%),
+    radial-gradient(50% 42% at 6% 18%, rgba(0, 229, 255, 0.08), transparent 70%),
+    linear-gradient(180deg, #070510 0%, var(--astra-void) 55%, #030308 100%);
+}
+
+/* Aurora backdrop tuned to subtle holographic pink/violet/cyan */
+.home--bg-aurora .home-bg::after {
+  background:
+    radial-gradient(45% 44% at 74% 18%, color-mix(in oklab, var(--ac) 18%, transparent), transparent 72%),
+    radial-gradient(48% 48% at 22% 72%, color-mix(in oklab, var(--ac2) 11%, transparent), transparent 74%),
+    radial-gradient(36% 36% at 50% 46%, rgba(178, 102, 255, 0.08), transparent 74%);
+}
+
+/* ── Header: keep ASTRA brand mark + logo visible on phones too! ── */
+.home-top {
+  background: rgba(6, 4, 12, 0.78);
+  border-bottom: 1px solid var(--astra-line);
+  backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+}
+.home-logo-svg {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(255, 61, 165, 0.45));
+}
+.home-name {
+  font-family: var(--disp);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  background: linear-gradient(90deg, #ff77c8 0%, #f5f2fa 55%, #8bf3ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home--phone .home-top {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  padding: max(4px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 4px max(14px, env(safe-area-inset-left, 0px));
+}
+.home--phone .home-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.home--phone .home-name {
+  display: inline-block;
+  font-size: 14px;
+}
+.home--phone .home-tools {
+  width: auto;
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+/* Streamlined mobile quick controls + frosted overflow drawer */
+.mqc-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.mobile-quick-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  overflow: visible;
+  padding: 0;
+}
+.mobile-quick-controls button {
+  flex: 0 0 40px;
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--astra-r-xs);
+  color: var(--astra-t2);
+  transition: background var(--astra-t-fast) var(--astra-ease), color var(--astra-t-fast) var(--astra-ease);
+}
+.mobile-quick-controls button:active,
+.mobile-quick-controls button.is-active {
+  color: var(--astra-pink);
+  background: rgba(255, 61, 165, 0.14);
+}
+.mobile-quick-controls button.is-muted {
+  color: var(--astra-warn);
+  background: rgba(255, 182, 72, 0.12);
+}
+.mobile-quick-controls button i {
+  top: 7px;
+  right: 7px;
+  left: auto;
+  background: var(--astra-cyan);
+  box-shadow: 0 0 6px var(--astra-cyan);
+}
+
+.mqc-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 260;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: var(--astra-r-md);
+  border: 1px solid var(--astra-line-strong);
+  background: var(--astra-surface-elev);
+  backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 61, 165, 0.08) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: astra-pop 160ms var(--astra-ease-out);
+}
+.mqc-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--astra-r-sm);
+  background: transparent;
+  color: var(--astra-t1);
+  font-family: var(--body);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.mqc-item svg {
+  color: var(--astra-t2);
+  flex-shrink: 0;
+}
+.mqc-item:active,
+.mqc-item:hover {
+  background: rgba(255, 61, 165, 0.14);
+}
+.mqc-item.is-active svg {
+  color: var(--astra-cyan);
+}
+.mqc-dot {
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--astra-cyan);
+  box-shadow: 0 0 6px var(--astra-cyan);
+}
+
+@keyframes astra-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ── Home Hero: compact asymmetric clock + 50 dp Blip so live cards sit above the fold ── */
+.hero-top-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+}
+.hero-top-row--blip {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 2px 0;
+}
+.hero-top-row--blip .hero-clock {
+  text-align: left;
+}
+.home--phone .home-hero {
+  align-items: stretch;
+  gap: 12px;
+  padding: 8px 0 4px;
+}
+.home--phone .hero-time {
+  font-size: clamp(38px, 6vh, 52px);
+  line-height: 1.02;
+}
+.home--phone .hero-greet {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--astra-t2);
+}
+.home--phone .hero-date {
+  font-size: 12px;
+  color: var(--astra-t3);
+}
+.home--phone .hero-status {
+  align-items: flex-start;
+  text-align: left;
+  max-width: 100%;
+}
+.hero-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--astra-r-pill);
+  border: 1px solid var(--astra-line);
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--astra-t1);
+}
+.hero-status-pill .hero-dot {
+  background: var(--astra-cyan);
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+}
+.hero-title--listening.hero-status-pill {
+  border-color: var(--astra-line-cyan);
+  background: rgba(0, 229, 255, 0.1);
+}
+.hero-title--thinking.hero-status-pill,
+.hero-title--speaking.hero-status-pill {
+  border-color: var(--astra-line-pink);
+  background: rgba(255, 61, 165, 0.12);
+}
+.hero-title--working.hero-status-pill {
+  border-color: rgba(61, 220, 151, 0.35);
+  background: rgba(61, 220, 151, 0.1);
+}
+
+/* ── Glass Reply Card & Ask Bar ── */
+.hero-reply {
+  border-radius: var(--astra-r-md);
+  border: 1px solid var(--astra-line);
+  border-left: 3px solid var(--astra-pink);
+  background: var(--astra-surface);
+  box-shadow: 0 12px 28px -18px rgba(255, 61, 165, 0.35);
+}
+.hero-reply-more {
+  color: #ffb3df;
+}
+.ask {
+  border-radius: var(--astra-r-pill);
+  border: 1px solid var(--astra-line-strong);
+  background: var(--astra-surface-elev);
+  box-shadow: 0 14px 32px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.ask:focus-within {
+  border-color: var(--astra-line-pink);
+  box-shadow: 0 0 0 3px rgba(255, 61, 165, 0.16), 0 14px 32px -18px rgba(0, 0, 0, 0.85);
+}
+.ask-btn {
+  border-radius: 50%;
+}
+.ask-btn--send {
+  background: var(--astra-grad-pink);
+  color: #160410;
+}
+.ask-btn--send:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ff5cb4, #ff96d4);
+  color: #160410;
+}
+.home--phone .hero-starters {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.home--phone .hero-starters::-webkit-scrollbar {
+  display: none;
+}
+.hero-starter {
+  flex-shrink: 0;
+  border-color: var(--astra-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--astra-t2);
+}
+
+/* ── Glass Bento Cards (no nested blur inside scrolling lists) ── */
+.wd {
+  border-radius: var(--h-r);
+  border: 1px solid var(--astra-line);
+  background: var(--astra-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.home--phone .home-main {
+  gap: 10px;
+  padding: 10px 14px 20px;
+}
+.home--phone .home-col {
+  gap: 10px;
+}
+
+/* ── Bottom Navigation Dock with glowing pink Mic/STOP FAB ── */
+.home-tabs {
+  background: rgba(8, 5, 16, 0.88);
+  border-top: 1px solid var(--astra-line);
+  backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--astra-blur)) saturate(140%);
+}
+.home-tab {
+  color: var(--astra-t3);
+  transition: color var(--astra-t-fast) var(--astra-ease), background var(--astra-t-fast) var(--astra-ease);
+}
+.home-tab svg {
+  color: var(--astra-t3);
+}
+.home-tab.is-on {
+  color: var(--astra-t1);
+  background: rgba(255, 61, 165, 0.1);
+}
+.home-tab.is-on svg {
+  color: var(--astra-pink);
+}
+.home-tab-badge {
+  background: var(--astra-pink);
+  box-shadow: 0 0 8px var(--astra-pink);
+}
+.home-tab-mic {
+  width: 56px;
+  height: 56px;
+  background: var(--astra-grad-pink);
+  color: #160410;
+  box-shadow:
+    0 0 0 5px var(--astra-void),
+    0 0 22px -2px rgba(255, 61, 165, 0.55);
+}
+.home-tab-mic--listening {
+  background: linear-gradient(135deg, #00e5ff, #ff3da5);
+  color: #061016;
+}
+.home-tab-mic--thinking,
+.home-tab-mic--working,
+.home-tab-mic--speaking {
+  background: var(--astra-surface-elev);
+  color: var(--astra-pink);
+  box-shadow:
+    0 0 0 5px var(--astra-void),
+    inset 0 0 0 1.5px var(--astra-pink),
+    0 0 18px -4px rgba(255, 61, 165, 0.5);
+}
+
+/* ── Sheets (Settings, Chat, Memory, Skills, Caps, About) ── */
+.settings-overlay {
+  background: rgba(2, 2, 6, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.sp {
+  background:
+    radial-gradient(60% 35% at 90% 0%, rgba(255, 61, 165, 0.12), transparent 68%),
+    var(--astra-void);
+  border-color: var(--astra-line-strong);
+  color: var(--astra-t1);
+}
+.sp-hdr {
+  background: rgba(8, 5, 16, 0.88);
+  border-bottom: 1px solid var(--astra-line);
+}
+.sp-hdr-lead-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sp-btn--primary {
+  background: var(--astra-grad-pink);
+  border-color: transparent;
+  color: #160410;
+  font-weight: 600;
+}
+.sp-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+/* ── Chat & Voice Redesign ── */
+.sp--chat .cv-msg--user {
+  background: linear-gradient(135deg, rgba(16, 28, 40, 0.9), rgba(20, 22, 36, 0.85));
+  border: 1px solid var(--astra-line-cyan);
+  border-radius: 18px 18px 4px 18px;
+  color: var(--astra-t1);
+}
+.sp--chat .cv-msg--jarvis {
+  background: rgba(18, 11, 28, 0.9);
+  border: 1px solid var(--astra-line);
+  border-left: 2.5px solid var(--astra-pink);
+  border-radius: 18px 18px 18px 4px;
+  color: var(--astra-t1);
+}
+.sp--chat .cv-compose {
+  background: var(--astra-surface-elev);
+  border: 1px solid var(--astra-line-strong);
+  border-radius: var(--astra-r-pill);
+  padding: 5px 6px 5px 8px;
+}
+.sp--chat .cv-input {
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+}
+.sp--chat .cv-send {
+  border-radius: 50%;
+  background: var(--astra-grad-pink);
+  color: #160410;
+}
+.sp--chat .cv-send--stop {
+  border-radius: 12px;
+  background: var(--astra-danger);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(255, 77, 109, 0.45);
+}
+.sp--chat .cv-send--listening {
+  background: linear-gradient(135deg, #00e5ff, #ff3da5);
+  color: #061016;
+}
+.cv-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px;
+}
+.cv-wave-line {
+  flex: 1;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 61, 165, 0.65), rgba(0, 229, 255, 0.65), transparent);
+}
+.cv-wave-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+}
+.cv-wave-bars i {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff77c8, #00e5ff);
+  transform-origin: center;
+  animation: cv-wave-pulse 0.65s ease-in-out infinite alternate;
+}
+.cv-wave-bars i:nth-child(2n) {
+  animation-delay: 0.14s;
+}
+.cv-wave-bars i:nth-child(3n) {
+  animation-delay: 0.28s;
+}
+.cv-wave--thinking .cv-wave-bars i,
+.cv-wave--working .cv-wave-bars i {
+  animation-duration: 1.05s;
+}
+@keyframes cv-wave-pulse {
+  from {
+    transform: scaleY(0.25);
+    opacity: 0.55;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* ── Settings Hub Summary & Real Backend Panel Primitives ── */
+.astra-settings-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: var(--astra-r-md);
+  border: 1px solid var(--astra-line);
+  border-top: 2px solid transparent;
+  background:
+    linear-gradient(var(--astra-surface-elev), var(--astra-surface-elev)) padding-box,
+    var(--astra-grad-holo) border-box;
+}
+.astra-settings-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--astra-t1);
+}
+.astra-settings-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.astra-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0;
+}
+.astra-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 68px;
+  padding: 11px 12px;
+  border-radius: var(--astra-r-sm);
+  border: 1px solid var(--astra-line);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--astra-t1);
+  text-align: left;
+  cursor: pointer;
+}
+.astra-mode-card.is-active {
+  border-color: var(--astra-pink);
+  background: rgba(255, 61, 165, 0.12);
+  box-shadow: 0 0 14px -6px rgba(255, 61, 165, 0.45);
+}
+.astra-mode-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.astra-mode-desc {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--astra-t2);
+}
+
+.astra-code-preview {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--astra-r-sm);
+  border: 1px solid var(--astra-line);
+  background: rgba(6, 4, 12, 0.85);
+  color: var(--astra-t2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.astra-stat-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.astra-stat-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.astra-stat-main strong {
+  font-size: 15px;
+  color: var(--astra-t1);
+}
+.astra-muted-note {
+  font-size: 12px;
+  color: var(--astra-warn);
+}
+.astra-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.astra-btn--danger {
+  background: rgba(255, 77, 109, 0.18);
+  border-color: var(--astra-danger);
+  color: #ffd0d8;
+}
+.astra-kv-list {
+  display: flex;
+  flex-direction: column;
+}
+.astra-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--astra-line);
+}
+.astra-kv-row:first-child {
+  border-top: 0;
+}
+.astra-kv-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.astra-kv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── About ASTRA Hero ── */
+.astra-about-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 14px;
+  text-align: center;
+  border-radius: var(--astra-r-md);
+  border: 1px solid var(--astra-line);
+  background:
+    radial-gradient(60% 80% at 50% 0%, rgba(255, 61, 165, 0.16), transparent 72%),
+    var(--astra-surface);
+}
+.astra-about-marks {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.astra-about-name {
+  font-family: var(--disp);
+  font-size: 20px;
+  letter-spacing: 0.24em;
+  color: var(--astra-t1);
+}
+.astra-about-sub {
+  font-size: 12.5px;
+  color: var(--astra-t2);
+}
+
+/* Watermark harmonizes softly with obsidian + pink/magenta */
+.astra-watermark {
+  color: color-mix(in srgb, var(--astra-t2) 55%, var(--astra-pink) 45%);
+  opacity: 0.36;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-wave-bars i,
+  .mqc-menu {
+    animation: none !important;
+  }
+}

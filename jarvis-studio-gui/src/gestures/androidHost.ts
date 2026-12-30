@@ -1,4 +1,5 @@
 import { androidPlatform } from "../brain/platform";
+import { speakWithFallback } from "../brain/platform/tts";
 import { webSpeechTTS } from "../brain/platform/webspeech";
 import { listRoutines, routineTurn } from "../brain/schedule/routines";
 import type { ActionSpec, ToolResult } from "../brain/types";
@@ -9,6 +10,13 @@ interface HostOptions {
   finishListen: () => unknown;
   cancelListen: () => unknown;
   stopSpeech: () => unknown;
+  speakFallbackOpts?: () => {
+    elevenlabsKey?: string;
+    useElevenLabs?: boolean;
+    voiceId?: string;
+    limits?: import("../brain/usageTracker").UsageLimits;
+    signal?: AbortSignal;
+  };
   runAction: (spec: ActionSpec) => Promise<ToolResult | undefined>;
   pcAction: (action: string) => Promise<{ ok: boolean; summary: string }>;
   sendMessage: (text: string, display?: string) => Promise<unknown>;
@@ -47,7 +55,19 @@ export function androidGestureHost(options: HostOptions) {
     },
     manageTimers: () => androidPlatform.clock.showTimers(),
     async speak(text: string) {
-      await webSpeechTTS.speak(text);
+      const opts = options.speakFallbackOpts?.() ?? {};
+      const outcome = await speakWithFallback({
+        text,
+        elevenlabsKey: opts.elevenlabsKey,
+        useElevenLabs: opts.useElevenLabs,
+        voiceId: opts.voiceId,
+        limits: opts.limits,
+        signal: opts.signal,
+        fallbackSpeak: (s) => webSpeechTTS.speak(s),
+      });
+      if (outcome.provider === "aborted") {
+        return { ok: true, summary: "Speech stopped." };
+      }
       return { ok: true, summary: "Read aloud." };
     },
     reorder(from: string, to: string) {
