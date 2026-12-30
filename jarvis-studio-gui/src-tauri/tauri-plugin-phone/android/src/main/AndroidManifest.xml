@@ -45,6 +45,7 @@
          "microphone" foregroundServiceType, or startForeground() throws. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Instant beep + haptic buzz the moment "Hey Jarvis" is detected (see
@@ -76,6 +77,12 @@
             android:name="com.jarvis.phone.GestureCameraService"
             android:exported="false"
             android:foregroundServiceType="camera"
+            android:stopWithTask="true" />
+        <!-- Single-shot user-consented screen capture (Android 16 MediaProjection rules). -->
+        <service
+            android:name="com.jarvis.phone.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"
             android:stopWithTask="true" />
         <!-- The JARVIS accessibility service. Enabled by the user in Settings ▸
              Accessibility (it cannot be granted programmatically). The manifest

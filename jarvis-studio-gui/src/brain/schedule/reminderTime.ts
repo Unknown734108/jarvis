@@ -54,6 +54,41 @@ export function parseReminderDetail(when: string, now: Date = new Date()): Parse
     if (total > 0) return rel(total);
   }
 
+  // Optional day offset from "tomorrow", weekday names ("friday"), or "25 december"
+  let explicitDate: Date | null = null;
+  if (/\btomorrow\b/.test(s)) {
+    explicitDate = new Date(now);
+    explicitDate.setDate(explicitDate.getDate() + 1);
+  } else {
+    const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const wdMatch = s.match(/\b(?:next\s+|on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+    if (wdMatch) {
+      const targetDay = weekdays.indexOf(wdMatch[1]!);
+      let delta = (targetDay - now.getDay() + 7) % 7;
+      if (delta === 0) delta = 7;
+      explicitDate = new Date(now);
+      explicitDate.setDate(explicitDate.getDate() + delta);
+    } else {
+      const months = [
+        "jan", "feb", "mar", "apr", "may", "jun",
+        "jul", "aug", "sep", "oct", "nov", "dec",
+      ];
+      const dm = s.match(
+        /\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/,
+      );
+      if (dm) {
+        const day = Number(dm[1]);
+        const month = months.indexOf(dm[2]!.slice(0, 3));
+        if (day >= 1 && day <= 31 && month >= 0) {
+          explicitDate = new Date(now.getFullYear(), month, day, 9, 0, 0, 0);
+          if (explicitDate.getTime() <= now.getTime()) {
+            explicitDate.setFullYear(explicitDate.getFullYear() + 1);
+          }
+        }
+      }
+    }
+  }
+
   let h: number | null = null;
   let mi = 0;
   let m = s.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
@@ -77,13 +112,23 @@ export function parseReminderDetail(when: string, now: Date = new Date()): Parse
     }
   }
   if (h !== null && h >= 0 && h <= 23 && mi >= 0 && mi <= 59) {
-    const target = new Date(now);
+    const target = explicitDate ? new Date(explicitDate) : new Date(now);
     target.setHours(h, mi, 0, 0);
-    if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
+    if (!explicitDate && target.getTime() <= now.getTime()) {
+      target.setDate(target.getDate() + 1);
+    }
     return {
       atMillis: target.getTime(),
       relative: false,
       seconds: Math.round((target.getTime() - now.getTime()) / 1000),
+    };
+  }
+  if (explicitDate) {
+    explicitDate.setHours(9, 0, 0, 0);
+    return {
+      atMillis: explicitDate.getTime(),
+      relative: false,
+      seconds: Math.round((explicitDate.getTime() - now.getTime()) / 1000),
     };
   }
 

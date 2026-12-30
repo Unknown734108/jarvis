@@ -336,15 +336,34 @@ export function claimRoutine(query: string, now: Date = new Date()): RoutineResu
   return { ok: true, routine: hit, summary: routineTurn(hit) };
 }
 
-/** Timed routines whose moment has come and that haven't run today. */
+/** Timed routines whose moment has come and that haven't run for that due day.
+ *  Handles midnight rollover (e.g. a 23:30 routine opened at 00:15 within CATCH_UP_MIN). */
 export function dueRoutines(now: Date = new Date()): Routine[] {
   const today = localISODate(now);
   const mins = now.getHours() * 60 + now.getMinutes();
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = localISODate(yesterdayDate);
+  const yesterdayDay = yesterdayDate.getDay();
+
   return load().filter((r) => {
-    if (r.origin === "pc") return false; // the PC's clock fires it
-    if (!r.time || r.lastRun === today || !parseDays(r.days)?.has(now.getDay())) return false;
+    if (r.origin === "pc" || !r.time) return false;
     const due = Number(r.time.slice(0, 2)) * 60 + Number(r.time.slice(3));
-    return mins >= due && mins < due + CATCH_UP_MIN;
+    const days = parseDays(r.days);
+    if (!days) return false;
+    if (days.has(now.getDay()) && r.lastRun !== today && mins >= due && mins < due + CATCH_UP_MIN) {
+      return true;
+    }
+    if (
+      mins < CATCH_UP_MIN &&
+      days.has(yesterdayDay) &&
+      r.lastRun !== yesterday &&
+      mins + 1440 >= due &&
+      mins + 1440 < due + CATCH_UP_MIN
+    ) {
+      return true;
+    }
+    return false;
   });
 }
 

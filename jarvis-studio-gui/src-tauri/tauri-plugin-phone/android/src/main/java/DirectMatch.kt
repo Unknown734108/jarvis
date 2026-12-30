@@ -25,13 +25,66 @@ internal object DirectMatch {
 
     private fun norm(s: String) = s.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
 
-    /** 0 = exact, 1 = a word of the name starts with the query, 2 = contains, -1 = no match. */
+    /** Common family/role aliases folded so "mother" matches "Mom" without a guess when exact hits exist. */
+    private val ALIAS_GROUPS = listOf(
+        setOf("mom", "mother", "mama", "maa", "mummy", "ammi"),
+        setOf("dad", "father", "papa", "baba", "abba"),
+        setOf("sis", "sister", "didi"),
+        setOf("bro", "brother", "bhaiya"),
+    )
+
+    private val EMERGENCY_NUMBERS = setOf(
+        "911", "112", "100", "101", "102", "108", "999", "000", "1098", "181",
+    )
+
+    private fun canonicalAlias(word: String): String =
+        ALIAS_GROUPS.firstOrNull { word in it }?.first() ?: word
+
+    private fun foldAliases(s: String): String =
+        norm(s).split(' ').filter { it.isNotEmpty() }.joinToString(" ") { canonicalAlias(it) }
+
+    /** Levenshtein edit distance (used only for suggestions / closest(), never auto-send). */
+    fun editDistance(a: String, b: String): Int {
+        val x = norm(a)
+        val y = norm(b)
+        if (x == y) return 0
+        if (x.isEmpty()) return y.length
+        if (y.isEmpty()) return x.length
+        val prev = IntArray(y.length + 1) { it }
+        val cur = IntArray(y.length + 1)
+        for (i in x.indices) {
+            cur[0] = i + 1
+            for (j in y.indices) {
+                val cost = if (x[i] == y[j]) 0 else 1
+                cur[j + 1] = minOf(cur[j] + 1, prev[j + 1] + 1, prev[j] + cost)
+            }
+            cur.copyInto(prev)
+        }
+        return prev[y.length]
+    }
+
+    /** Return up to `limit` close contact-name suggestions for typo recovery ("did you mean ...?"). */
+    fun closest(query: String, rows: List<PhoneRow>, maxDistance: Int = 2, limit: Int = 3): List<String> {
+        val q = foldAliases(query)
+        if (q.isEmpty()) return emptyList()
+        return rows
+            .map { it.name.trim() }
+            .distinct()
+            .map { name -> name to minOf(editDistance(name, q), editDistance(foldAliases(name), q)) }
+            .filter { it.second in 1..maxDistance }
+            .sortedBy { it.second }
+            .take(limit)
+            .map { it.first }
+    }
+
+    /** 0 = exact, 1 = alias exact or word prefix, 2 = contains, -1 = no match. */
     private fun rank(name: String, query: String): Int {
         val n = norm(name)
         val q = norm(query)
+        if (q.isEmpty()) return -1
         return when {
-            q.isEmpty() -> -1
             n == q -> 0
+            foldAliases(n) == foldAliases(q) -> 1
             n.startsWith(q) || n.split(' ').any { it.startsWith(q) } -> 1
             n.contains(q) -> 2
             else -> -1
@@ -62,6 +115,12 @@ internal object DirectMatch {
     fun looksLikeNumber(s: String): Boolean {
         val t = s.trim()
         return t.isNotEmpty() && t.all { it.isDigit() || it in "+-() ." } && t.count { it.isDigit() } >= 5
+    }
+
+    /** True for well-known emergency numbers (never silently auto-dial without direct user intent). */
+    fun isWellKnownEmergencyNumber(number: String): Boolean {
+        val digits = number.filter { it.isDigit() }
+        return digits in EMERGENCY_NUMBERS
     }
 
     /**
