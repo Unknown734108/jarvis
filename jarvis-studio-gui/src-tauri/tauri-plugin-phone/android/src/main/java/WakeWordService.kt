@@ -68,7 +68,7 @@ class WakeWordService : Service() {
             get() = instance?.manager != null
 
         /** Latest native wake-word health snapshot for truthful JS/UI diagnostics. */
-        fun healthSnapshot(): WakeWordHealth.Snapshot =
+        internal fun healthSnapshot(): WakeWordHealth.Snapshot =
             instance?.manager?.healthSnapshot()
                 ?: WakeWordHealth.Snapshot(
                     state = if (!lastError.isNullOrBlank()) WakeWordHealth.STATE_ERROR else WakeWordHealth.STATE_STOPPED,

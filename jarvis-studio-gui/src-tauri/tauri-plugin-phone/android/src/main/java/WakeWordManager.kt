@@ -120,7 +120,7 @@ class WakeWordManager(
     val isHealthy: Boolean
         get() = job != null && health.snapshot().isHealthy
 
-    fun healthSnapshot(): WakeWordHealth.Snapshot = health.snapshot()
+    internal fun healthSnapshot(): WakeWordHealth.Snapshot = health.snapshot()
 
     @Synchronized
     private fun beginCapture() {
