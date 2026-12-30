@@ -28,14 +28,16 @@ export default function BootOverlay({
         aria-modal="true"
         aria-labelledby="boot-title"
       >
-        <div className="astra-about-marks" style={{ justifyContent: "center", marginBottom: 10 }}>
-          <AstraLogo size={30} />
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 6 }}>
+          <AstraLogo variant="lockup" width={210} alt="ASTRA — Your Personal AI Companion" />
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
           <AstraBlip status={secs < 40 ? "processing" : "attention"} size={48} interactive={false} />
         </div>
         <div className="setup-kicker">
           {secs < 40 ? "Starting" : "Connection needs attention"}
         </div>
-        <h1 id="boot-title" className="setup-title">
+        <h1 id="boot-title" className="sp-sr">
           ASTRA
         </h1>
         <p className="setup-sub" role="status">

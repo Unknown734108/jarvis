@@ -41,6 +41,18 @@ body,
   backdrop-filter: blur(var(--astra-blur)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--astra-blur)) saturate(140%);
 }
+.astra-logo {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+.astra-logo--lockup {
+  height: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 6px 18px rgba(255, 61, 165, 0.22));
+}
 .home-logo-svg {
   flex-shrink: 0;
   filter: drop-shadow(0 0 8px rgba(255, 61, 165, 0.45));

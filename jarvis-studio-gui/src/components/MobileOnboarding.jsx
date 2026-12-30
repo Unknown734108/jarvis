@@ -225,11 +225,10 @@ export default function MobileOnboarding({ onSave, onExplore }) {
       <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title">
         <div className="ob-inner ob-inner--intro">
           <header className="ob-hero">
-            <div className="astra-about-marks" style={{ justifyContent: "center", marginBottom: 14 }}>
-              <AstraLogo size={34} />
-              <AstraBlip status="idle" size={52} />
+            <AstraLogo variant="lockup" width={236} alt="ASTRA — Your Personal AI Companion" />
+            <div style={{ display: "flex", justifyContent: "center", margin: "6px 0 8px" }}>
+              <AstraBlip status="idle" size={50} />
             </div>
-            <div className="ob-word">ASTRA</div>
             <h1 id="ob-title" className="ob-title">
               Let&apos;s get you set up
             </h1>

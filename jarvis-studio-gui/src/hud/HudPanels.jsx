@@ -7,6 +7,7 @@ import { IS_MOBILE } from "../hooks/useAssistant";
 import ResponseRenderer from "../components/ResponseRenderer";
 import Icon from "../components/Icon";
 import AstraBlip from "../components/AstraBlip";
+import { detectBlipEmotion } from "../components/blipState";
 import StateMessage from "../components/StateMessage";
 import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../components/Sheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
@@ -1088,9 +1089,28 @@ export function ChatOverlay({
   const [histQuery, setHistQuery] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null); // id awaiting its confirming second tap
+  const [chatEmotion, setChatEmotion] = useState(null);
   const bodyRef = useRef(null);
   const fileRef = useRef(null);
   const inputRef = useRef(null);
+  const seenBotRef = useRef(null);
+
+  const lastBot = [...messages].reverse().find((m) => m.role === "jarvis" && !m.streaming);
+  const lastBotKey = lastBot
+    ? lastBot.id || `${messages.length}:${(lastBot.text || "").slice(0, 24)}`
+    : null;
+  useEffect(() => {
+    if (!lastBotKey || seenBotRef.current === lastBotKey) return undefined;
+    seenBotRef.current = lastBotKey;
+    const detected = detectBlipEmotion(lastBot?.text);
+    if (!detected) return undefined;
+    const show = setTimeout(() => setChatEmotion(detected), 0);
+    const hide = setTimeout(() => setChatEmotion(null), 4500);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [lastBotKey, lastBot?.text]);
 
   // A Capabilities example lands in the box, ready to edit or send. Adjusted while
   // rendering (not in an effect) so the box never paints with the old draft first.
@@ -1272,7 +1292,8 @@ export function ChatOverlay({
       headerLead={
         <AstraBlip
           status={status}
-          size={38}
+          emotion={chatEmotion}
+          size={40}
           onClick={busy && onStop ? onStop : onListen}
           label={busy ? "Stop ASTRA" : status === "listening" ? "Stop and send" : "Talk to ASTRA"}
         />

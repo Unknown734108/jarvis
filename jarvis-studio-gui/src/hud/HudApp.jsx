@@ -18,6 +18,7 @@ import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
 import AstraBlip from "../components/AstraBlip";
 import AstraLogo from "../components/AstraLogo";
+import { detectBlipEmotion } from "../components/blipState";
 import Icon from "../components/Icon";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
 import {
@@ -353,6 +354,21 @@ export function JarvisHUD({
     .find((m) => m.role === "user");
   const replyText = lastReply ? plain(lastReply.text) : "";
   const replyExtras = lastReply?.actions?.length || 0;
+  const lastReplyKey = lastReply && !lastReply.streaming ? lastReply.id || `${lastReplyAt}:${replyText.slice(0, 24)}` : null;
+  const [blipEmotion, setBlipEmotion] = useState(null);
+  const seenReplyRef = useRef(null);
+  useEffect(() => {
+    if (!lastReplyKey || seenReplyRef.current === lastReplyKey) return;
+    seenReplyRef.current = lastReplyKey;
+    const detected = detectBlipEmotion(replyText);
+    if (!detected) return undefined;
+    const show = setTimeout(() => setBlipEmotion(detected), 0);
+    const hide = setTimeout(() => setBlipEmotion(null), 4500);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [lastReplyKey, replyText]);
   const openNav = {
     chat: [chatOpen, () => setChatOpen(true)],
     memory: [memoryOpen, () => setMemoryOpen(true)],
@@ -375,7 +391,7 @@ export function JarvisHUD({
       <header className="home-top">
         {!IS_MOBILE && <button type="button" className="home-hands-free" onClick={onOpenHandsFree}>Hands-free</button>}
         <div className="home-brand">
-          <AstraLogo size={22} className="home-logo-svg" />
+          <AstraLogo size={24} className="home-logo-svg" />
           <span className="home-name">ASTRA</span>
           {!IS_MOBILE && (
             <button
@@ -437,6 +453,7 @@ export function JarvisHUD({
               <AstraBlip
                 status={shownStatus}
                 attention={unread && shownStatus === "idle"}
+                emotion={blipEmotion}
                 size={50}
                 onClick={busy ? onStop : onListen}
                 label={busy ? "Stop ASTRA" : status === "listening" ? "Stop and send" : "Talk to ASTRA"}

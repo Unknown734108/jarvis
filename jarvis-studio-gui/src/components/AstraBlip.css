@@ -1,5 +1,5 @@
-/* AstraBlip.css — Lightweight GPU-only animations (transform & opacity only)
- * for ASTRA's compact 48–52 dp holographic companion.
+/* AstraBlip.css — Lightweight GPU-only animations (transform & opacity)
+ * for all 11 official ASTRA Blip states.
  */
 
 .astra-blip {
@@ -29,20 +29,26 @@
   width: var(--blip-size);
   height: var(--blip-size);
   overflow: visible;
-  filter: drop-shadow(0 0 8px rgba(255, 61, 165, 0.36));
+  filter: drop-shadow(0 0 8px rgba(255, 61, 165, 0.38));
   transition: transform 180ms var(--astra-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
 .blip-mouth {
   fill: none;
   stroke: #ffd1ee;
-  stroke-width: 1.5;
+  stroke-width: 1.4;
   stroke-linecap: round;
 }
 .blip-talk-mouth {
   fill: #ff77c8;
-  transform-origin: 26px 30.6px;
-  animation: blip-talk 280ms ease-in-out infinite alternate;
+  transform-origin: 27px 33.1px;
+  animation: blip-talk 260ms ease-in-out infinite alternate;
+}
+.blip-glyph {
+  font-family: var(--disp, "Orbitron", sans-serif);
+  font-size: 13px;
+  font-weight: 800;
+  text-anchor: middle;
 }
 
 .blip-aura {
@@ -53,8 +59,8 @@
   pointer-events: none;
   background: radial-gradient(
     circle,
-    rgba(255, 61, 165, 0.32) 0%,
-    rgba(178, 102, 255, 0.14) 44%,
+    rgba(255, 61, 165, 0.3) 0%,
+    rgba(178, 102, 255, 0.14) 45%,
     transparent 72%
   );
   animation: blip-breathe 4.4s ease-in-out infinite;
@@ -73,34 +79,19 @@
   border-color: rgba(0, 229, 255, 0.65);
 }
 
-.blip-orbit {
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(0, 229, 255, 0.7);
-  border-top-color: #ff3da5;
-  border-right-color: transparent;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
 /* ── 1. IDLE ── */
 .astra-blip--idle .blip-svg {
   animation: blip-float 4.6s ease-in-out infinite;
 }
-.astra-blip--idle .blip-eyes {
-  transform-origin: 26px 24.8px;
-  animation: blip-blink 5.4s ease-in-out infinite;
-}
-.astra-blip--idle .blip-idle-spark {
-  animation: blip-twinkle 3.2s ease-in-out infinite;
+.astra-blip--idle .blip-expr {
+  transform-origin: 27px 28px;
+  animation: blip-blink 5.8s ease-in-out infinite;
 }
 
 /* ── 2. LISTENING ── */
 .astra-blip--listening .blip-svg {
   transform: scale(1.05);
-  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45));
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.48));
 }
 .astra-blip--listening .blip-ripple {
   animation: blip-ripple 1.8s ease-out infinite;
@@ -108,35 +99,26 @@
 .astra-blip--listening .blip-ripple--2 {
   animation-delay: 0.9s;
 }
-.astra-blip--listening .blip-aura {
-  background: radial-gradient(
-    circle,
-    rgba(0, 229, 255, 0.3) 0%,
-    rgba(255, 61, 165, 0.2) 48%,
-    transparent 74%
-  );
+.astra-blip--listening .blip-waves {
+  animation: blip-pulse-opacity 1.1s ease-in-out infinite alternate;
 }
 
 /* ── 3. THINKING ── */
-.astra-blip--thinking .blip-orbit {
-  opacity: 1;
-  animation: blip-spin 1.6s linear infinite;
-}
 .astra-blip--thinking .blip-svg {
-  animation: blip-tilt 2.4s ease-in-out infinite alternate;
+  animation: blip-tilt 2.2s ease-in-out infinite alternate;
+}
+.astra-blip--thinking .blip-glyph--q {
+  transform-origin: 45.5px 12px;
+  animation: blip-float 1.6s ease-in-out infinite;
 }
 
 /* ── 4. PROCESSING ── */
-.astra-blip--processing .blip-orbit {
-  opacity: 1;
-  border-style: solid;
-  border-color: rgba(255, 61, 165, 0.22);
-  border-top-color: #00e5ff;
-  border-bottom-color: #ff3da5;
-  animation: blip-spin 2.2s linear infinite;
-}
 .astra-blip--processing .blip-svg {
   animation: blip-pulse-scale 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45));
+}
+.astra-blip--processing .blip-panels {
+  animation: blip-float 1.9s ease-in-out infinite;
 }
 
 /* ── 5. SPEAKING ── */
@@ -164,175 +146,161 @@
   transform-origin: center;
   animation: blip-eq-bar 0.5s ease-in-out infinite alternate;
 }
-.blip-eq i:nth-child(2) {
-  animation-delay: 0.1s;
-}
-.blip-eq i:nth-child(3) {
-  animation-delay: 0.22s;
-}
-.blip-eq i:nth-child(4) {
-  animation-delay: 0.14s;
-}
-.blip-eq i:nth-child(5) {
-  animation-delay: 0.05s;
-}
+.blip-eq i:nth-child(2) { animation-delay: 0.1s; }
+.blip-eq i:nth-child(3) { animation-delay: 0.22s; }
+.blip-eq i:nth-child(4) { animation-delay: 0.14s; }
+.blip-eq i:nth-child(5) { animation-delay: 0.05s; }
 
 /* ── 6. ATTENTION ── */
 .astra-blip--attention .blip-svg {
-  animation: blip-nudge 2.6s ease-in-out infinite;
+  animation: blip-nudge 2.4s ease-in-out infinite;
 }
-.astra-blip--attention .blip-badge {
-  transform-origin: 41.5px 13.5px;
-  animation: blip-pulse-scale 1.3s ease-in-out infinite;
+.astra-blip--attention .blip-glyph--bang {
+  transform-origin: 46.2px 12px;
+  animation: blip-pulse-scale 1s ease-in-out infinite;
 }
 
 /* ── 7. TAPPED ── */
 .astra-blip--tapped .blip-svg {
   animation: blip-bounce 560ms cubic-bezier(0.2, 0.9, 0.25, 1.3) both;
 }
-.astra-blip--tapped .blip-sparkles {
-  transform-origin: 26px 26px;
-  animation: blip-spark-burst 580ms ease-out both;
+.astra-blip--tapped .blip-burst {
+  transform-origin: 27px 27px;
+  animation: blip-spark-burst 600ms ease-out both;
+}
+
+/* ── 8. SLEEPING ── */
+.astra-blip--sleeping .blip-svg {
+  opacity: 0.86;
+  animation: blip-sleep-breathe 5.8s ease-in-out infinite;
+}
+.astra-blip--sleeping .blip-aura {
+  opacity: 0.4;
+  animation-duration: 6s;
+}
+.astra-blip--sleeping .blip-zzz {
+  animation: blip-zzz-drift 2.8s ease-in-out infinite;
+}
+
+/* ── 9. ANGRY ── */
+.astra-blip--angry .blip-svg {
+  filter: drop-shadow(0 0 10px rgba(255, 59, 107, 0.58));
+  animation: blip-shake 420ms ease-in-out infinite;
+}
+.astra-blip--angry .blip-aura {
+  background: radial-gradient(
+    circle,
+    rgba(255, 59, 107, 0.34) 0%,
+    rgba(255, 61, 165, 0.16) 45%,
+    transparent 72%
+  );
+}
+
+/* ── 10. LAUGHING ── */
+.astra-blip--laughing .blip-svg {
+  animation: blip-laugh-bounce 0.36s ease-in-out infinite alternate;
+}
+.astra-blip--laughing .blip-joy {
+  animation: blip-pulse-opacity 0.6s ease-in-out infinite alternate;
+}
+
+/* ── 11. CRYING ── */
+.astra-blip--crying .blip-svg {
+  filter: drop-shadow(0 0 9px rgba(0, 180, 255, 0.46));
+  animation: blip-sad-sway 2.8s ease-in-out infinite;
+}
+.astra-blip--crying .blip-tear {
+  transform-origin: center top;
+  animation: blip-tear-flow 1.2s ease-in-out infinite;
+}
+.astra-blip--crying .blip-tear--r {
+  animation-delay: 0.4s;
+}
+.astra-blip--crying .blip-heart {
+  animation: blip-float 2.2s ease-in-out infinite;
 }
 
 /* ── Keyframes (transform + opacity only) ── */
 @keyframes blip-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2.5px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.4px); }
+}
+@keyframes blip-sleep-breathe {
+  0%, 100% { transform: translateY(0) scale(0.98); }
+  50% { transform: translateY(1.2px) scale(1.01); }
 }
 @keyframes blip-breathe {
-  0%,
-  100% {
-    opacity: 0.65;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.06);
-  }
+  0%, 100% { opacity: 0.62; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
 @keyframes blip-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.12);
-  }
-}
-@keyframes blip-twinkle {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.18); }
 }
 @keyframes blip-ripple {
-  0% {
-    transform: scale(0.92);
-    opacity: 0.72;
-  }
-  100% {
-    transform: scale(1.48);
-    opacity: 0;
-  }
-}
-@keyframes blip-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  0% { transform: scale(0.92); opacity: 0.72; }
+  100% { transform: scale(1.48); opacity: 0; }
 }
 @keyframes blip-tilt {
-  from {
-    transform: rotate(-4deg) translateY(-1px);
-  }
-  to {
-    transform: rotate(4deg) translateY(1px);
-  }
+  from { transform: rotate(-4deg) translateY(-1px); }
+  to { transform: rotate(4deg) translateY(1px); }
 }
 @keyframes blip-pulse-scale {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.06);
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes blip-pulse-opacity {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
 }
 @keyframes blip-bob {
-  from {
-    transform: translateY(0) scale(1);
-  }
-  to {
-    transform: translateY(-1.8px) scale(1.03);
-  }
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-1.8px) scale(1.03); }
+}
+@keyframes blip-laugh-bounce {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-2.6px) rotate(3deg); }
+}
+@keyframes blip-sad-sway {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(1.6px) rotate(1.5deg); }
+}
+@keyframes blip-tear-flow {
+  0%, 100% { opacity: 0.75; transform: scaleY(0.85); }
+  50% { opacity: 1; transform: scaleY(1.12); }
+}
+@keyframes blip-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1.4px); }
+  75% { transform: translateX(1.4px); }
 }
 @keyframes blip-talk {
-  from {
-    transform: scaleY(0.45);
-  }
-  to {
-    transform: scaleY(1.1);
-  }
+  from { transform: scaleY(0.45); }
+  to { transform: scaleY(1.1); }
 }
 @keyframes blip-eq-bar {
-  from {
-    transform: scaleY(0.28);
-    opacity: 0.65;
-  }
-  to {
-    transform: scaleY(1);
-    opacity: 1;
-  }
+  from { transform: scaleY(0.28); opacity: 0.65; }
+  to { transform: scaleY(1); opacity: 1; }
 }
 @keyframes blip-nudge {
-  0%,
-  70%,
-  100% {
-    transform: translateY(0) rotate(0);
-  }
-  78% {
-    transform: translateY(-2.5px) rotate(-3deg);
-  }
-  86% {
-    transform: translateY(-1.5px) rotate(3deg);
-  }
+  0%, 70%, 100% { transform: translateY(0) rotate(0); }
+  78% { transform: translateY(-2.5px) rotate(-3deg); }
+  86% { transform: translateY(-1.5px) rotate(3deg); }
+}
+@keyframes blip-zzz-drift {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50% { transform: translateY(-2.5px); opacity: 1; }
 }
 @keyframes blip-bounce {
-  0% {
-    transform: scale(1);
-  }
-  26% {
-    transform: scale(0.88, 0.94);
-  }
-  58% {
-    transform: scale(1.1, 1.06);
-  }
-  100% {
-    transform: scale(1);
-  }
+  0% { transform: scale(1); }
+  26% { transform: scale(0.88, 0.94); }
+  58% { transform: scale(1.1, 1.06); }
+  100% { transform: scale(1); }
 }
 @keyframes blip-spark-burst {
-  0% {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-  30% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.22);
-  }
+  0% { opacity: 0; transform: scale(0.7); }
+  30% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.22); }
 }
 
 @media (prefers-reduced-motion: reduce) {

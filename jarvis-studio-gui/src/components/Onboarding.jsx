@@ -1,4 +1,6 @@
 import { useState } from "react";
+import AstraLogo from "./AstraLogo";
+import AstraBlip from "./AstraBlip";
 
 /* First-run setup. Shown whenever the backend reports `needs_setup` (no API key
    yet, or no storage location chosen). Collects at least one API key and a
@@ -30,6 +32,10 @@ export default function Onboarding({ sysInfo, onSave, onExplore }) {
     <div className="onboard-overlay">
       <div className="onboard-panel" role="dialog" aria-label="Welcome to ASTRA">
         <div className="onboard-hd">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+            <AstraLogo variant="lockup" width={190} alt="ASTRA — Your Personal AI Companion" />
+            <AstraBlip status="idle" size={48} interactive={false} />
+          </div>
           <span className="onboard-kicker">FIRST-RUN SETUP</span>
           <h2>Welcome to ASTRA</h2>
           <p className="onboard-sub">

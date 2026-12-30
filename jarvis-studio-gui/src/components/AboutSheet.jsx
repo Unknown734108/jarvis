@@ -10,15 +10,15 @@ export default function AboutSheet({ open, onClose, wakePhrase = "astra" }) {
     <Sheet open={open} title="About ASTRA" sub="Personal AI Operating System" onClose={onClose}>
       <div className="sp-sheet">
         <div className="astra-about-hero">
+          <AstraLogo variant="lockup" width={230} alt="ASTRA — Your Personal AI Companion" />
           <div className="astra-about-marks">
-            <AstraLogo size={40} />
             <AstraBlip status="idle" size={50} interactive={false} />
+            <span className="astra-chip">v{version}</span>
+            <span className="astra-chip astra-chip--pink">MADE BY ASTRO</span>
           </div>
-          <h3 className="astra-about-name">ASTRA</h3>
           <p className="astra-about-sub">
-            Autonomous Smart Task &amp; Response Assistant · v{version}
+            Autonomous Smart Task &amp; Response Assistant
           </p>
-          <span className="astra-chip astra-chip--pink">MADE BY ASTRO</span>
         </div>
 
         <Group title="Voice & Wake Word">
