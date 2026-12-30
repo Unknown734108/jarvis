@@ -24,6 +24,14 @@ jobs:
         env:
           NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: npx tauri android build --debug --apk --target aarch64
+      - name: Kotlin/JVM unit tests
+        working-directory: jarvis-studio-gui/src-tauri/gen/android
+        run: ./gradlew :tauri-plugin-phone:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kotlin-unit-test-reports
+          path: jarvis-studio-gui/src-tauri/tauri-plugin-phone/android/build/reports/tests/
       - uses: actions/upload-artifact@v4
         with:
           name: jarvis-apk

@@ -22,6 +22,7 @@ permissions = [
     "allow-open-url",
     "allow-set-volume",
     "allow-set-wake-sensitivity",
+    "allow-set-wake-identity",
     "allow-read-clipboard",
     "allow-open-system-settings",
     "allow-open-accessibility-settings",

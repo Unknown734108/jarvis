@@ -57,7 +57,9 @@ import { webSpeechTTS } from "../brain/platform/webspeech";
 import { shouldUseElevenLabs, speakWithFallback } from "../brain/platform/tts";
 import { MicRecorder, transcribe } from "../brain/platform/stt";
 import {
+  normalizeWakeIdentity,
   normalizeWakeSensitivity,
+  setWakeIdentity,
   setWakeSensitivity,
   syncWakeWord,
 } from "../brain/platform/wakeword";
@@ -1600,6 +1602,7 @@ export function useBrain() {
       // raw: a provider whose key was removed reads back as auto.
       provider_mode: cfg.providerScope || "auto",
       wake_word: stored.wakeWord !== false,
+      wake_phrase: normalizeWakeIdentity(stored.wakePhrase),
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: stored.tts === "elevenlabs" ? "elevenlabs" : "android",
@@ -2061,6 +2064,18 @@ export function useBrain() {
           pushWarning(`Wake word: ${error?.message || String(error)}`);
         }
       }
+      let wakePhrase;
+      let wakePhraseFailed = false;
+      if (typeof cfg.wake_phrase === "string") {
+        try {
+          wakePhrase = normalizeWakeIdentity(cfg.wake_phrase);
+          await setWakeIdentity(wakePhrase);
+        } catch (error) {
+          wakePhrase = undefined;
+          wakePhraseFailed = true;
+          pushWarning(`Wake phrase: ${error?.message || String(error)}`);
+        }
+      }
 
       setStored((prev) => {
         const next = { ...prev };
@@ -2084,6 +2099,7 @@ export function useBrain() {
         if (typeof cfg.wa_allowed === "string") next.waAllowed = cfg.wa_allowed.slice(0, 1_000);
         if (typeof cfg.wake_word === "boolean") next.wakeWord = cfg.wake_word;
         if (wakeSensitivity !== undefined) next.wakeSensitivity = wakeSensitivity;
+        if (wakePhrase !== undefined) next.wakePhrase = wakePhrase;
         if (typeof cfg.auto_switch_models === "boolean")
           next.autoSwitchModels = cfg.auto_switch_models;
         if (cfg.tts === "android" || cfg.tts === "elevenlabs") next.tts = cfg.tts;
@@ -2100,7 +2116,7 @@ export function useBrain() {
       if (failedSecrets.length) {
         pushWarning(`Could not update secure credentials for: ${failedSecrets.join(", ")}.`);
       }
-      return failedSecrets.length === 0 && !sensitivityFailed;
+      return failedSecrets.length === 0 && !sensitivityFailed && !wakePhraseFailed;
     },
     [pushWarning, secretsReady],
   );
@@ -2511,7 +2527,7 @@ export function useBrain() {
               void sendMessage(text);
             },
             onError: (msg) => pushWarning(`Wake word: ${msg}`),
-            wakeIdentity: stored.wakePhrase || "both",
+            wakeIdentity: normalizeWakeIdentity(stored.wakePhrase),
             onFatal: (msg) => pushWarning(`“Hey Astra” stopped: ${msg}`),
           }
         : null;

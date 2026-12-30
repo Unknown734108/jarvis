@@ -5,7 +5,7 @@
 export default function CreatorWatermark() {
   return (
     <div className="astra-watermark" aria-hidden="true">
-      MADE BY ASTRA
+      MADE BY ASTRO
     </div>
   );
 }

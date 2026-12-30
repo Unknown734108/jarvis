@@ -7,7 +7,7 @@ afterEach(async () => {
   await act(async () => renderer?.unmount());
 });
 
-it("renders the subtle decorative MADE BY ASTRA signature", async () => {
+it("renders the subtle decorative MADE BY ASTRO signature", async () => {
   await act(async () => {
     renderer = create(<CreatorWatermark />);
   });
@@ -15,5 +15,5 @@ it("renders the subtle decorative MADE BY ASTRA signature", async () => {
   expect(node).not.toBeNull();
   expect(node.props.className).toBe("astra-watermark");
   expect(node.props["aria-hidden"]).toBe("true");
-  expect(node.children.join("")).toBe("MADE BY ASTRA");
+  expect(node.children.join("")).toBe("MADE BY ASTRO");
 });

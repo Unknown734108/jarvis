@@ -663,6 +663,11 @@ pub struct VolumeRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WakeIdentityRequest {
+    pub identity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SystemSettingsRequest {
     pub target: String,
 }

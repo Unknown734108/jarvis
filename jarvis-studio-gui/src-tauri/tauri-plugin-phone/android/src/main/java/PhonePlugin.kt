@@ -133,6 +133,11 @@ internal class VolumeArgs {
 }
 
 @InvokeArg
+internal class WakeIdentityArgs {
+    var identity: String = WakeWordManager.IDENTITY_ASTRA
+}
+
+@InvokeArg
 internal class SystemSettingsArgs {
     var target: String = ""
 }
@@ -1918,6 +1923,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val saved = WakeWordManager.setSensitivity(activity.applicationContext, level)
         invoke.resolve(result(saved, if (saved) "Wake word sensitivity set to $level."
             else "Could not save wake word sensitivity. Please try again."))
+    }
+
+    @Command
+    fun setWakeIdentity(invoke: Invoke) {
+        val args = invoke.parseArgs(WakeIdentityArgs::class.java)
+        val identity = WakeWordManager.normalizeIdentity(args.identity)
+        val ctx = activity.applicationContext
+        val previous = WakeWordManager.getIdentity(ctx)
+        val saved = WakeWordManager.setIdentity(ctx, identity)
+        if (saved && previous != identity && WakeWordService.isListening) {
+            WakeWordService.shutdown(ctx)
+            WakeWordService.launch(ctx)
+        }
+        invoke.resolve(result(saved, if (saved) "Wake phrase set to $identity."
+            else "Could not save wake phrase. Please try again."))
     }
 
     @Command

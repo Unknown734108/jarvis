@@ -60,6 +60,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::open_url,
             commands::set_volume,
             commands::set_wake_sensitivity,
+            commands::set_wake_identity,
             commands::read_clipboard,
             commands::open_system_settings,
             commands::open_accessibility_settings,

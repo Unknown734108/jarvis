@@ -219,15 +219,30 @@ describe("the one-clip command", () => {
   }
 
   it("keeps a one-breath command whole, from one transcription", async () => {
-    const { onWake, onCommand, transcribe } = listen("Hey Jarvis, open YouTube.");
+    const { onWake, onCommand, transcribe } = listen("Hey Astra, open YouTube.");
     await run(onWake, { wav: WAV, speech: true });
     expect(onCommand).toHaveBeenCalledWith("open YouTube.");
     expect(transcribe).toHaveBeenCalledTimes(1);
-    // The hint is the name alone: the command prompt names "Hey JARVIS", and Whisper can
-    // echo its prompt on noise — which would pass every false wake.
+    // The hint is the name alone: Whisper can echo its prompt on noise,
+    // and a bare name has no greeting so it can't pass the wake check on its own.
     const [blob, o] = transcribe.mock.calls[0]!;
-    expect(o).toEqual({ prompt: "Astra, Jarvis" });
+    expect(o).toEqual({ prompt: "Astra" });
     expect(blob.type).toBe("audio/wav");
+  });
+
+  it("supports legacy 'Hey Jarvis' when explicitly configured", async () => {
+    const onCommand = vi.fn();
+    const transcribe = vi.fn(async () => "Hey Jarvis, open YouTube.");
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand,
+      transcribe,
+      wakeIdentity: "jarvis",
+    });
+    (l as unknown as { on: boolean }).on = true;
+    await run((l as unknown as { onWake: OnWake }).onWake.bind(l), { wav: WAV, speech: true });
+    expect(transcribe).toHaveBeenCalledWith(expect.any(Blob), { prompt: "Jarvis" });
+    expect(onCommand).toHaveBeenCalledWith("open YouTube.");
   });
 
   it("drops a wake whose clip was conversation", async () => {
@@ -237,14 +252,14 @@ describe("the one-clip command", () => {
   });
 
   it("never sends a clip with nothing said after the wake to the recogniser", async () => {
-    const { onWake, onCommand, transcribe } = listen("Hey Jarvis.");
+    const { onWake, onCommand, transcribe } = listen("Hey Astra.");
     await run(onWake, { wav: WAV, speech: false });
     expect(transcribe).not.toHaveBeenCalled();
     expect(onCommand).not.toHaveBeenCalled();
   });
 
   it("drops a wake followed only by a silence hallucination", async () => {
-    const { onWake, onCommand } = listen("Hey Jarvis. Thank you.");
+    const { onWake, onCommand } = listen("Hey Astra. Thank you.");
     await run(onWake, { wav: WAV, speech: true });
     expect(onCommand).not.toHaveBeenCalled();
   });
@@ -266,14 +281,14 @@ describe("the one-clip command", () => {
           : { seq: 1, listening: true, preRoll: WAV, speech: true }
         : undefined,
     );
-    const { onWake, onCommand } = listen("Hey Jarvis set a timer for five minutes");
+    const { onWake, onCommand } = listen("Hey Astra set a timer for five minutes");
     await run(onWake, undefined);
     expect(polls).toBe(4);
     expect(onCommand).toHaveBeenCalledWith("set a timer for five minutes");
   });
 
   it("never stops the engine to take the microphone", async () => {
-    const { onWake } = listen("Hey Jarvis, open YouTube.");
+    const { onWake } = listen("Hey Astra, open YouTube.");
     await run(onWake, { wav: WAV, speech: true });
     expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|stop_wake_word");
   });

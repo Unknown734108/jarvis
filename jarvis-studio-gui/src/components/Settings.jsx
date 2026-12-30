@@ -8,7 +8,7 @@ import {
 } from "../brain/platform";
 import { modelClassFor } from "../brain/modelPolicy";
 import * as quota from "../brain/quota";
-import { normalizeWakeSensitivity } from "../brain/platform/wakeword";
+import { normalizeWakeIdentity, normalizeWakeSensitivity } from "../brain/platform/wakeword";
 import {
   loadSkills,
   parseSkillFile,
@@ -353,6 +353,7 @@ export default function Settings({
   const [wakeSensitivity, setWakeSensitivity] = useState(
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
+  const [wakePhrase, setWakePhrase] = useState(normalizeWakeIdentity(sysInfo.wake_phrase));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [autoSwitch, setAutoSwitch] = useState(sysInfo.auto_switch_models !== false);
@@ -472,6 +473,7 @@ export default function Settings({
     };
     cfg.auto_switch_models = autoSwitch;
     if (IS_MOBILE) cfg.wake_word = wakeWordOn;
+    if (IS_MOBILE) cfg.wake_phrase = wakePhrase;
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
     if (IS_MOBILE) {
       cfg.pc_commands = pcCommands;
@@ -968,6 +970,22 @@ export default function Settings({
               onChange={setWakeWordOn}
               hint="Listens on the phone itself. Nothing is sent until it hears the wake word."
             />
+            <Field
+              label="Wake phrase"
+              hint="Uses the bundled on-device “Hey Astra” model by default. Legacy “Hey Jarvis” remains optional."
+            >
+              <select
+                className="sp-input"
+                aria-label="Wake phrase"
+                value={wakePhrase}
+                onChange={(e) => setWakePhrase(normalizeWakeIdentity(e.target.value))}
+                disabled={!wakeWordOn}
+              >
+                <option value="astra">Hey Astra (primary)</option>
+                <option value="both">Hey Astra model + accept Hey Jarvis transcript</option>
+                <option value="jarvis">Hey Jarvis (legacy)</option>
+              </select>
+            </Field>
             <Field label={`Wake word sensitivity: ${wakeSensitivity}`}>
               <input
                 aria-label="Wake word sensitivity"

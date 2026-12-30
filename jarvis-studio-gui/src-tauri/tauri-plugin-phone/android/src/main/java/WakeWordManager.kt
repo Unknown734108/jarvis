@@ -59,6 +59,29 @@ class WakeWordManager(
         // check in wakeword.ts is what rejects those.
         private const val PREFS = "jarvis_wake"
         private const val KEY_SENSITIVITY = "sensitivity"
+        private const val KEY_IDENTITY = "identity"
+        const val IDENTITY_ASTRA = "astra"
+        const val IDENTITY_JARVIS = "jarvis"
+        const val IDENTITY_BOTH = "both"
+
+        fun normalizeIdentity(raw: String?): String = when (raw?.trim()?.lowercase()) {
+            IDENTITY_JARVIS -> IDENTITY_JARVIS
+            IDENTITY_BOTH -> IDENTITY_BOTH
+            else -> IDENTITY_ASTRA
+        }
+
+        fun getIdentity(context: Context): String =
+            normalizeIdentity(
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_IDENTITY, IDENTITY_ASTRA),
+            )
+
+        fun setIdentity(context: Context, identity: String?): Boolean {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val normalized = normalizeIdentity(identity)
+            if (prefs.getString(KEY_IDENTITY, IDENTITY_ASTRA) == normalized) return true
+            return prefs.edit().putString(KEY_IDENTITY, normalized).commit()
+        }
 
         fun setSensitivity(context: Context, level: Int): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -133,12 +156,14 @@ class WakeWordManager(
             // to the existing bundled hey_jarvis.onnx acoustic model (plus melspectrogram.onnx
             // and embedding_model.onnx in src/main/assets).
             val assets = context.applicationContext.assets
-            val wakeAsset = if (assets.list("")?.contains("hey_astra.onnx") == true) {
-                "hey_astra.onnx"
-            } else {
-                "hey_jarvis.onnx"
+            val available = assets.list("")?.toSet() ?: emptySet()
+            val identity = getIdentity(context)
+            val wakeAsset = when {
+                identity == IDENTITY_JARVIS && "hey_jarvis.onnx" in available -> "hey_jarvis.onnx"
+                "hey_astra.onnx" in available -> "hey_astra.onnx"
+                else -> "hey_jarvis.onnx"
             }
-            android.util.Log.i(TAG, "loading $wakeAsset")
+            android.util.Log.i(TAG, "loading $wakeAsset (identity=$identity)")
             val r = OnnxModelRunner(assets, wakeAsset)
             runner = r
             val p = AudioProcessor(assets, r)

@@ -72,6 +72,23 @@ export async function setWakeSensitivity(level: number): Promise<void> {
   }
 }
 
+export function normalizeWakeIdentity(raw: unknown): WakeIdentity {
+  return raw === "jarvis" || raw === "both" ? raw : "astra";
+}
+
+/** Native preference: "astra" (default, hey_astra.onnx) or legacy "jarvis" / "both". */
+export async function setWakeIdentity(identity: WakeIdentity): Promise<void> {
+  if (!inTauri()) return;
+  const normalized = normalizeWakeIdentity(identity);
+  const response = await invoke<{ ok: boolean; summary: string }>(
+    "plugin:phone|set_wake_identity",
+    { identity: normalized },
+  );
+  if (response?.ok !== true) {
+    throw new Error(response?.summary || "Could not save wake phrase.");
+  }
+}
+
 function stripWake(text: string, identity: WakeIdentity = "jarvis"): string {
   const re =
     identity === "astra"
@@ -305,7 +322,7 @@ export class WakeWordListener {
       // to invent a phantom command.
       if (!c || !c.speech || !this.on) return;
 
-      const identity: WakeIdentity = this.opts.wakeIdentity ?? "both";
+      const identity: WakeIdentity = this.opts.wakeIdentity ?? "astra";
       const prompt =
         identity === "astra" ? "Astra" : identity === "jarvis" ? "Jarvis" : "Astra, Jarvis";
 
@@ -413,7 +430,7 @@ let currentSig: string | null = null;
 
 /** Cheap, non-secret signature of the config that would change the engine. */
 function sigOf(opts: WakeWordOpts): string {
-  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""} ${opts.wakeIdentity || "both"}`;
+  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""} ${opts.wakeIdentity || "astra"}`;
   let h = 5381;
   for (let i = 0; i < s.length; i += 1) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return String(h >>> 0);

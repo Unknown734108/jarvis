@@ -3452,7 +3452,7 @@ button { -webkit-tap-highlight-color: transparent; }
   font-size: 12px;
 }
 
-/* ── Permanent creator signature ("MADE BY ASTRA") ── */
+/* ── Permanent creator signature ("MADE BY ASTRO") ── */
 .astra-watermark {
   position: fixed;
   right: 14px;

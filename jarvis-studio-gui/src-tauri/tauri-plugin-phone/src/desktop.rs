@@ -85,6 +85,7 @@ impl<R: Runtime> Phone<R> {
     unavailable_command!(open_url(OpenUrlRequest));
     unavailable_command!(set_volume(VolumeRequest));
     unavailable_command!(set_wake_sensitivity(VolumeRequest));
+    unavailable_command!(set_wake_identity(WakeIdentityRequest));
     unavailable_command!(read_clipboard());
     unavailable_command!(open_system_settings(SystemSettingsRequest));
     unavailable_command!(open_accessibility_settings());
