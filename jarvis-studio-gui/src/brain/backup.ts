@@ -18,6 +18,8 @@ export const BACKUP_SCHEMA = "astra.backup.v1";
 /** Exact localStorage keys allowed in a portable non-secret backup. */
 export const EXPORTABLE_PREFIXES = [
   "jarvis.memory.",
+  "jarvis.android.facts",
+  "jarvis.android.routines",
   "jarvis.astra.memory.",
   "jarvis.astra.structured",
   "jarvis.astra.chat_activity",
@@ -195,9 +197,41 @@ export function validateBackupJson(jsonText: string): BackupValidation {
   };
 }
 
+const TOMBSTONE_KEYS = [
+  "jarvis.android.facts.gone.v1",
+  "jarvis.android.routines.gone.v1",
+] as const;
+
+function normFactKey(s: string): string {
+  return s.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+}
+
+function mergeTombstoneMaps(existingRaw: string | null, incomingRaw: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const raw of [existingRaw, incomingRaw]) {
+    if (!raw) continue;
+    try {
+      const obj = JSON.parse(raw) as unknown;
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+          const ts = Number(v);
+          if (k && Number.isFinite(ts) && ts > 0) {
+            out[k] = Math.max(out[k] ?? 0, ts);
+          }
+        }
+      }
+    } catch {
+      /* ignore corrupt existing map */
+    }
+  }
+  return out;
+}
+
 /**
  * Restore a validated backup into `kv`. Refuses corrupted or mismatched payloads
  * before making any write. Never restores API keys or secret-bearing entries.
+ * Merges tombstones (union, keeping newest delete timestamp) so deleted memories
+ * or routines can never resurrect from an older backup.
  */
 export function restoreBackupJson(jsonText: string, kv?: KV): RestoreResult {
   const check = validateBackupJson(jsonText);
@@ -211,12 +245,72 @@ export function restoreBackupJson(jsonText: string, kv?: KV): RestoreResult {
   }
   const store = kv ?? makeKV();
   const parsed = JSON.parse(jsonText) as AstraBackup;
+
+  // 1. Merge tombstones first so subsequent fact/routine restores honor deletions.
+  const mergedFactGone = mergeTombstoneMaps(
+    store.get("jarvis.android.facts.gone.v1"),
+    parsed.data["jarvis.android.facts.gone.v1"] ?? "",
+  );
+  const mergedRoutineGone = mergeTombstoneMaps(
+    store.get("jarvis.android.routines.gone.v1"),
+    parsed.data["jarvis.android.routines.gone.v1"] ?? "",
+  );
+
   let restoredCount = 0;
   for (const [k, v] of Object.entries(parsed.data)) {
     if (!isExportableKey(k) || FORBIDDEN_VALUE_RE.test(v)) continue;
+    if ((TOMBSTONE_KEYS as readonly string[]).includes(k)) continue;
+
+    if (k === "jarvis.android.facts.v1" || k === "jarvis.memory.facts") {
+      try {
+        const arr = JSON.parse(v) as unknown;
+        if (Array.isArray(arr)) {
+          const filtered = arr.filter((item) => {
+            const key = typeof item === "string" ? normFactKey(item) : "";
+            return key && !(key in mergedFactGone);
+          });
+          store.set(k, JSON.stringify(filtered));
+          restoredCount += 1;
+          continue;
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+
+    if (k === "jarvis.android.routines.v1") {
+      try {
+        const arr = JSON.parse(v) as unknown;
+        if (Array.isArray(arr)) {
+          const filtered = arr.filter((item) => {
+            const name =
+              item && typeof item === "object" && "name" in item
+                ? String((item as { name?: unknown }).name ?? "")
+                : "";
+            return name && !(normFactKey(name) in mergedRoutineGone);
+          });
+          store.set(k, JSON.stringify(filtered));
+          restoredCount += 1;
+          continue;
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+
     store.set(k, v);
     restoredCount += 1;
   }
+
+  if (Object.keys(mergedFactGone).length > 0) {
+    store.set("jarvis.android.facts.gone.v1", JSON.stringify(mergedFactGone));
+    if ("jarvis.android.facts.gone.v1" in parsed.data) restoredCount += 1;
+  }
+  if (Object.keys(mergedRoutineGone).length > 0) {
+    store.set("jarvis.android.routines.gone.v1", JSON.stringify(mergedRoutineGone));
+    if ("jarvis.android.routines.gone.v1" in parsed.data) restoredCount += 1;
+  }
+
   return {
     ok: true,
     restoredCount,
