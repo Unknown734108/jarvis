@@ -79,6 +79,15 @@ const COMMANDS: &[&str] = &[
     "comm_action",
     "notification_action",
     "call_action",
+    "screen_capture_status",
+    "screen_capture_request",
+    "screen_capture_consume",
+    "voice_auth_action",
+    "event_log_action",
+    "reminder_alarms_sync",
+    "companion_mood",
+    "screen_safe_text",
+    "recognize_text_offline",
 ];
 
 fn main() {

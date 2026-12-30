@@ -36,8 +36,11 @@ export interface ScreenContextPlan {
 
 export const HYBRID_OCR_STATUS = {
   mlKitBundled: false,
+  mlKitPlayServicesIntegrated: true,
+  artifact: "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1",
+  apkSizeImpact: "~260 KB stub (zero bundled .so binaries, 16 KB page-size safe)",
   note:
-    "ML Kit Text Recognition is not yet added to build.gradle.kts (deferred pending APK-size budget and online Maven check). Accessibility text-tree extraction works fully offline; Gemini Vision runs only with explicit per-request consent.",
+    "Unbundled Google Play Services ML Kit Latin OCR is integrated via `recognize_text_offline`. First use requires Play Services model download; Accessibility text-tree extraction works immediately offline, and Gemini Vision runs only with explicit per-request consent.",
 } as const;
 
 const SENSITIVE_PKG_RE =

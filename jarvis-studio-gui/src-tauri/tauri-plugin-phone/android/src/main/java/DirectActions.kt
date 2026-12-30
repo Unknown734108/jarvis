@@ -554,7 +554,16 @@ internal object DirectActions {
                 else -> if (notificationReplyTarget(app, name) != null) "notification" else "chat"
             }
         }
-        if (DirectMatch.looksLikeNumber(who)) return candidate(who, who, route(who), app)
+        if (DirectMatch.looksLikeNumber(who)) {
+            if (DirectMatch.isWellKnownEmergencyNumber(who)) {
+                return res(
+                    false,
+                    "For safety, ASTRA won't auto-dial or message emergency number $who. Please use your Phone app directly.",
+                    "emergency_number_blocked",
+                )
+            }
+            return candidate(who, who, route(who), app)
+        }
         if (!granted(act, android.Manifest.permission.READ_CONTACTS)) {
             if (!askOnce(act, android.Manifest.permission.READ_CONTACTS, 110)) openAppSettings(act)
             return res(
@@ -563,7 +572,8 @@ internal object DirectActions {
                 "needs_permission",
             )
         }
-        return when (val pick = DirectMatch.pickContact(who, contactRows(act, who))) {
+        val rows = contactRows(act, who)
+        return when (val pick = DirectMatch.pickContact(who, rows)) {
             is DirectMatch.Pick.One -> candidate(pick.name, pick.number, route(pick.name), app)
             is DirectMatch.Pick.Ambiguous -> res(
                 false,
@@ -572,8 +582,16 @@ internal object DirectActions {
             ).apply { put("names", JSONArray(pick.names)) }
             DirectMatch.Pick.None -> {
                 // A WhatsApp group (or a chat not in Contacts) can still be answered from its notification.
-                if (app == "whatsapp" && notificationReplyTarget(app, who) != null) candidate(who, "", "notification", app)
-                else res(false, "I couldn't find \"$who\" in your contacts.", "not_found")
+                if (app == "whatsapp" && notificationReplyTarget(app, who) != null) {
+                    candidate(who, "", "notification", app)
+                } else {
+                    val suggestions = DirectMatch.closest(who, rows)
+                    val hint = if (suggestions.isNotEmpty()) {
+                        " Did you mean ${suggestions.joinToString(", ")}?"
+                    } else ""
+                    res(false, "I couldn't find \"$who\" in your contacts.$hint", "not_found")
+                        .apply { if (suggestions.isNotEmpty()) put("suggestions", JSONArray(suggestions)) }
+                }
             }
         }
     }

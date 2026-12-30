@@ -84,6 +84,10 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection"
             android:stopWithTask="true" />
+        <!-- Pre-fetch unbundled ML Kit Latin OCR model via Google Play Services (~260 KB stub). -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
         <!-- The JARVIS accessibility service. Enabled by the user in Settings ▸
              Accessibility (it cannot be granted programmatically). The manifest
              merger folds this into the app's final manifest. -->

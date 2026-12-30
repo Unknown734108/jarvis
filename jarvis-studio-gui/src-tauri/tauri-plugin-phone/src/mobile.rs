@@ -121,4 +121,13 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(identity_sign_pairing(payload: IdentityPairingRequest) -> IdentitySignedResponse, "identitySignPairing");
     mobile_command!(identity_verify_host_challenge(payload: IdentityVerifyHostChallengeRequest) -> IdentityVerifyResponse, "identityVerifyHostChallenge");
     mobile_command!(identity_verify_host_envelope(payload: IdentityVerifyHostEnvelopeRequest) -> IdentityVerifyResponse, "identityVerifyHostEnvelope");
+    mobile_command!(screen_capture_status() -> serde_json::Value, "screenCaptureStatus");
+    mobile_command!(screen_capture_request() -> serde_json::Value, "screenCaptureRequest");
+    mobile_command!(screen_capture_consume(payload: ScreenCaptureConsumeRequest) -> serde_json::Value, "screenCaptureConsume");
+    mobile_command!(voice_auth_action(payload: VoiceAuthActionRequest) -> serde_json::Value, "voiceAuthAction");
+    mobile_command!(event_log_action(payload: EventLogActionRequest) -> serde_json::Value, "eventLogAction");
+    mobile_command!(reminder_alarms_sync(payload: ReminderAlarmsRequest) -> serde_json::Value, "reminderAlarmsSync");
+    mobile_command!(companion_mood() -> serde_json::Value, "companionMood");
+    mobile_command!(screen_safe_text() -> serde_json::Value, "screenSafeText");
+    mobile_command!(recognize_text_offline(payload: RecognizeTextOfflineRequest) -> serde_json::Value, "recognizeTextOffline");
 }

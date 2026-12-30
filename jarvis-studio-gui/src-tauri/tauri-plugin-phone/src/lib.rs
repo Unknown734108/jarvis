@@ -117,6 +117,15 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::comm_action,
             commands::notification_action,
             commands::call_action,
+            commands::screen_capture_status,
+            commands::screen_capture_request,
+            commands::screen_capture_consume,
+            commands::voice_auth_action,
+            commands::event_log_action,
+            commands::reminder_alarms_sync,
+            commands::companion_mood,
+            commands::screen_safe_text,
+            commands::recognize_text_offline,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

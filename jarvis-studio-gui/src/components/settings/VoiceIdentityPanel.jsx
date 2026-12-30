@@ -14,11 +14,25 @@ import {
   loadVoiceAuthSettings,
   saveVoiceAuthSettings,
 } from "../../brain/voiceAuth";
+import { voiceAuthBridge } from "../../brain/platform/phase3Bridge";
 
 export default function VoiceIdentityPanel() {
   const [settings, setSettings] = useState(() => loadVoiceAuthSettings());
   const [challenge, setChallenge] = useState(null);
   const [notice, setNotice] = useState("");
+  const [nativeStatus, setNativeStatus] = useState(null);
+
+  const checkNative = async () => {
+    const res = await voiceAuthBridge.status();
+    setNativeStatus(res);
+    setNotice(res.summary || "Checked native voice identity status.");
+  };
+
+  const resetNativeProfiles = async () => {
+    const res = await voiceAuthBridge.resetProfiles();
+    setNotice(res.summary || "Cleared native Keystore voice profiles.");
+    if (res.ok) checkNative();
+  };
 
   const update = (patch) => {
     const next = { ...settings, ...patch, requireDeviceAuthForHighRisk: true };
@@ -44,6 +58,21 @@ export default function VoiceIdentityPanel() {
           {VOICE_AUTH_MODEL_INFO.embeddingDim}-dim embedding) uses Apache-2.0 code trained on
           VoxCeleb (CC BY-SA 4.0). {VOICE_AUTH_MODEL_INFO.reasonNotBundled}
         </Warn>
+        <div className="astra-row-actions" style={{ marginTop: 8 }}>
+          <button type="button" className="sp-btn" onClick={checkNative}>
+            Check native Keystore status
+          </button>
+          <button type="button" className="sp-btn" onClick={resetNativeProfiles}>
+            Clear Keystore profiles
+          </button>
+        </div>
+        {nativeStatus && (
+          <p className="sp-desc" style={{ marginTop: 6 }}>
+            Model loaded: {String(Boolean(nativeStatus.modelLoaded))} · Keystore ready:{" "}
+            {String(Boolean(nativeStatus.keystoreReady))} · Enrolled:{" "}
+            {nativeStatus.enrolledCount ?? 0}
+          </p>
+        )}
         <p className="sp-desc" style={{ marginTop: 8 }}>
           ASTRA&apos;s Keystore AES-256-GCM embedding store, 80-bin Kaldi log-mel extractor,
           SHA-256-pinned ONNX loader, rate limiter, and role policies are implemented and ready.

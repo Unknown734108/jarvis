@@ -292,6 +292,33 @@ impl<R: Runtime> Phone<R> {
     pub fn identity_verify_host_envelope(&self, _p: IdentityVerifyHostEnvelopeRequest) -> crate::Result<IdentityVerifyResponse> {
         Ok(identity_verify_unavailable())
     }
+    pub fn screen_capture_status(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Single-shot screen capture is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn screen_capture_request(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Single-shot screen capture is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn screen_capture_consume(&self, _p: ScreenCaptureConsumeRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Single-shot screen capture is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn voice_auth_action(&self, _p: VoiceAuthActionRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "modelBundled": false, "modelLoaded": false, "summary": "Android Keystore voice identity is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn event_log_action(&self, _p: EventLogActionRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Native Room EventLog is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn reminder_alarms_sync(&self, _p: ReminderAlarmsRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Native ReminderAlarms store is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn companion_mood(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "mood": "idle", "blipState": "idle", "summary": "Native CompanionMood is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn screen_safe_text(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Accessibility safe text extraction is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn recognize_text_offline(&self, _p: RecognizeTextOfflineRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "ML Kit offline OCR is only available on Android.", "code": "not_on_device" }))
+    }
 }
 
 fn identity_signed_unavailable() -> IdentitySignedResponse {

@@ -45,6 +45,9 @@ dependencies {
     // openwakeword pins onnxruntime 1.18.0, whose .so files are 4 KB-aligned; devices
     // with 16 KB memory pages (Android 15+) flag them. Force a 16 KB-compliant build.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    // Unbundled ML Kit Text Recognition (~260 KB, zero native .so files in APK, 16 KB safe).
+    // Model downloads on first use via Google Play Services for offline on-device OCR.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     // SAF tree navigation for the user-granted read-only folder (read_file/list_directory).
     implementation("androidx.documentfile:documentfile:1.0.1")
     // Network-ADB client for controlling the user's Android TV (TvAdb.kt). Hand-rolling

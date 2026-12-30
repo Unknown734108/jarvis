@@ -57,4 +57,65 @@ internal object ReminderAlarms {
     /** True when two alarm times collide within `windowMs`. */
     fun isDuplicateTime(aMs: Long, bMs: Long, windowMs: Long = 60_000L): Boolean =
         abs(aMs - bMs) <= min(windowMs, LATE_MS)
+
+    private const val PREFS = "astra_reminder_alarms_v1"
+    private const val KEY_ENTRIES = "entries"
+
+    fun toJson(entries: List<Entry>): String {
+        val arr = org.json.JSONArray()
+        for (e in entries) {
+            arr.put(
+                org.json.JSONObject()
+                    .put("id", e.id)
+                    .put("label", e.label)
+                    .put("triggerAtMs", e.triggerAtMs)
+                    .put("recurringDaily", e.recurringDaily),
+            )
+        }
+        return arr.toString()
+    }
+
+    fun fromJson(json: String): List<Entry> {
+        val arr = try {
+            org.json.JSONArray(json)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val out = mutableListOf<Entry>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("id").trim()
+            val label = o.optString("label").trim()
+            val at = o.optLong("triggerAtMs", -1L)
+            if (id.isNotEmpty() && at > 0L) {
+                out.add(Entry(id, label, at, o.optBoolean("recurringDaily", false)))
+            }
+        }
+        return out
+    }
+
+    fun load(context: android.content.Context): List<Entry> {
+        val raw = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_ENTRIES, "[]") ?: "[]"
+        return fromJson(raw)
+    }
+
+    fun save(context: android.content.Context, entries: List<Entry>) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ENTRIES, toJson(entries))
+            .apply()
+    }
+
+    /** Re-evaluate stored reminders after boot/update and persist updated list. */
+    fun onBoot(context: android.content.Context, nowMs: Long = System.currentTimeMillis()): DispatchPlan {
+        val existing = load(context)
+        val plan = evaluate(existing, nowMs)
+        val next = advanceAfterFire(
+            existing,
+            (plan.fireNow + plan.droppedLate).map { it.id }.toSet(),
+        )
+        save(context, next)
+        return plan
+    }
 }

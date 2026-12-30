@@ -864,3 +864,60 @@ pub struct ClockActionRequest {
     #[serde(default)]
     pub days: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScreenCaptureConsumeRequest {
+    #[serde(default, rename = "clearOnly")]
+    pub clear_only: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VoiceAuthActionRequest {
+    /// status | delete | reset | enroll | verify
+    pub action: String,
+    #[serde(default, rename = "profileId")]
+    pub profile_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EventLogActionRequest {
+    /// record | list | summary | delete | clear
+    pub action: String,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub detail: String,
+    #[serde(default)]
+    pub outcome: String,
+    #[serde(default, rename = "sinceMs")]
+    pub since_ms: i64,
+    #[serde(default)]
+    pub limit: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderAlarmsRequest {
+    /// upsert | remove | list | evaluate
+    pub action: String,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default, rename = "triggerAtMs")]
+    pub trigger_at_ms: i64,
+    #[serde(default, rename = "recurringDaily")]
+    pub recurring_daily: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecognizeTextOfflineRequest {
+    #[serde(default, rename = "base64")]
+    pub base64: String,
+    #[serde(default, rename = "useLastCapture")]
+    pub use_last_capture: bool,
+}
+

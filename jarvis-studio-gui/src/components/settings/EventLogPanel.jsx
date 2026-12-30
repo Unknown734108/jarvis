@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Group } from "../Sheet";
 import { sharedEventLog } from "../../brain/eventLog";
+import { eventLogBridge } from "../../brain/platform/phase3Bridge";
 
 const CATEGORIES = ["all", "task", "mission", "approval", "reminder", "system", "notification"];
 
@@ -10,12 +11,24 @@ export default function EventLogPanel() {
   const [query, setQuery] = useState("");
   const [tick, setTick] = useState(0);
   const [armed, setArmed] = useState(false);
+  const [nativeNote, setNativeNote] = useState("");
 
   const [dayAgo, setDayAgo] = useState(() => Date.now() - 24 * 60 * 60 * 1_000);
 
   const refresh = () => {
     setDayAgo(Date.now() - 24 * 60 * 60 * 1_000);
     setTick((t) => t + 1);
+  };
+
+  const syncNative = async () => {
+    const res = await eventLogBridge.list(dayAgo, 80);
+    if (!res.ok) {
+      setNativeNote(res.summary || "Native EventLog unavailable.");
+      return;
+    }
+    const items = Array.isArray(res.items) ? res.items : [];
+    setNativeNote(`Native Room DB: ${items.length} event(s) in last 24h.`);
+    refresh();
   };
 
   const entries = useMemo(() => {
@@ -32,6 +45,7 @@ export default function EventLogPanel() {
     <div className="sp-sheet">
       <Group title="What did I miss? (last 24h)">
         <p className="sp-desc">{summary}</p>
+        {nativeNote && <p className="sp-desc">{nativeNote}</p>}
         <div className="astra-row-actions" style={{ flexWrap: "wrap", gap: 6 }}>
           <input
             className="sp-input"
@@ -56,6 +70,9 @@ export default function EventLogPanel() {
           </select>
           <button type="button" className="sp-btn" onClick={refresh}>
             Refresh
+          </button>
+          <button type="button" className="sp-btn" onClick={syncNative}>
+            Sync Room DB
           </button>
           {entries.length > 0 && (
             <button

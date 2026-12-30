@@ -71,4 +71,14 @@ class StageCTest {
         assertFalse(blocked.ok)
         assertEquals(listOf("s1"), blocked.blocked)
     }
+
+    @Test
+    fun reminderAlarmsJsonRoundTripsCleanly() {
+        val items = listOf(
+            ReminderAlarms.Entry("r1", "Take vitamins", 1_750_000_000_000L, recurringDaily = true),
+            ReminderAlarms.Entry("r2", "Call dentist", 1_750_005_000_000L, recurringDaily = false),
+        )
+        val parsed = ReminderAlarms.fromJson(ReminderAlarms.toJson(items))
+        assertEquals(items, parsed)
+    }
 }

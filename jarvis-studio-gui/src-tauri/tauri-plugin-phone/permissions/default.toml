@@ -79,4 +79,13 @@ permissions = [
     "allow-comm-action",
     "allow-notification-action",
     "allow-call-action",
+    "allow-screen-capture-status",
+    "allow-screen-capture-request",
+    "allow-screen-capture-consume",
+    "allow-voice-auth-action",
+    "allow-event-log-action",
+    "allow-reminder-alarms-sync",
+    "allow-companion-mood",
+    "allow-screen-safe-text",
+    "allow-recognize-text-offline",
 ]

@@ -164,3 +164,12 @@ phone_command!(identity_sign_envelope(connection_nonce: String, message_type: St
 phone_command!(identity_sign_pairing(host_id: String, challenge_id: String, connection_nonce: String, device_name: String) -> IdentitySignedResponse, IdentityPairingRequest);
 phone_command!(identity_verify_host_challenge(public_key: String, expected_fingerprint: String, host_id: String, nonce: String, expires_at: i64, connection_id: String, signature: String) -> IdentityVerifyResponse, IdentityVerifyHostChallengeRequest);
 phone_command!(identity_verify_host_envelope(public_key: String, expected_fingerprint: String, host_id: String, connection_nonce: String, counter: i64, message_type: String, task_id: String, payload_digest: String, signature: String) -> IdentityVerifyResponse, IdentityVerifyHostEnvelopeRequest);
+phone_command!(screen_capture_status() -> serde_json::Value);
+phone_command!(screen_capture_request() -> serde_json::Value);
+phone_command!(screen_capture_consume(clear_only: bool) -> serde_json::Value, ScreenCaptureConsumeRequest);
+phone_command!(voice_auth_action(action: String, profile_id: String) -> serde_json::Value, VoiceAuthActionRequest);
+phone_command!(event_log_action(action: String, id: String, category: String, title: String, detail: String, outcome: String, since_ms: i64, limit: i32) -> serde_json::Value, EventLogActionRequest);
+phone_command!(reminder_alarms_sync(action: String, id: String, label: String, trigger_at_ms: i64, recurring_daily: bool) -> serde_json::Value, ReminderAlarmsRequest);
+phone_command!(companion_mood() -> serde_json::Value);
+phone_command!(screen_safe_text() -> serde_json::Value);
+phone_command!(recognize_text_offline(base64: String, use_last_capture: bool) -> serde_json::Value, RecognizeTextOfflineRequest);

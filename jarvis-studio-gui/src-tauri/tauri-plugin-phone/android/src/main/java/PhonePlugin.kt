@@ -2507,4 +2507,178 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
         invoke.resolve(response)
     }
+
+    // ── Phase 3 runtime IPC bridges (Phase3Bridge.kt) ──────────────────────────
+
+    @Command
+    fun screenCaptureStatus(invoke: Invoke) {
+        val svc = service()
+        val locked = svc?.isDeviceLocked() == true
+        val pkg = svc?.snapshot()?.app ?: ""
+        invoke.resolve(Phase3Bridge.screenCaptureStatus(locked, pkg))
+    }
+
+    @Command
+    fun screenCaptureRequest(invoke: Invoke) {
+        val svc = service()
+        if (svc?.isDeviceLocked() == true) {
+            invoke.resolve(result(false, "Screen capture blocked while device is locked.").apply { put("code", "device_locked") })
+            return
+        }
+        val pkg = svc?.snapshot()?.app ?: ""
+        if (ScreenPrivacyFilter.isSensitivePackage(pkg)) {
+            invoke.resolve(result(false, "Screen capture blocked on a sensitive app.").apply { put("code", "sensitive_screen") })
+            return
+        }
+        val mgr = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+        val intent = mgr.createScreenCaptureIntent()
+        startActivityForResult(invoke, intent, "screenCaptureConsentResult")
+    }
+
+    @ActivityCallback
+    private fun screenCaptureConsentResult(invoke: Invoke, activityResult: ActivityResult) {
+        val data = activityResult.data
+        if (activityResult.resultCode != Activity.RESULT_OK || data == null) {
+            invoke.resolve(result(false, "Screen capture consent was declined.").apply { put("code", "consent_denied") })
+            return
+        }
+        val svcIntent = Intent(activity, ScreenCaptureService::class.java).apply {
+            putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, activityResult.resultCode)
+            putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+        }
+        ContextCompat.startForegroundService(activity, svcIntent)
+        invoke.resolve(result(true, "Single-shot screen capture started with visible privacy notification.").apply { put("status", "capturing") })
+    }
+
+    @Command
+    fun screenCaptureConsume(invoke: Invoke) {
+        val args = invoke.parseArgs(ScreenCaptureConsumeArgs::class.java)
+        invoke.resolve(Phase3Bridge.consumeScreenCapture(args.clearOnly))
+    }
+
+    @Command
+    fun voiceAuthAction(invoke: Invoke) {
+        val args = invoke.parseArgs(VoiceAuthActionArgs::class.java)
+        autonomyScope.launch {
+            invoke.resolve(Phase3Bridge.voiceAuthAction(activity.applicationContext, args.action, args.profileId))
+        }
+    }
+
+    @Command
+    fun eventLogAction(invoke: Invoke) {
+        val args = invoke.parseArgs(EventLogActionArgs::class.java)
+        autonomyScope.launch(Dispatchers.IO) {
+            invoke.resolve(
+                Phase3Bridge.eventLogAction(
+                    context = activity.applicationContext,
+                    action = args.action,
+                    id = args.id,
+                    category = args.category,
+                    title = args.title,
+                    detail = args.detail,
+                    outcome = args.outcome,
+                    sinceMs = args.sinceMs,
+                    limit = args.limit,
+                ),
+            )
+        }
+    }
+
+    @Command
+    fun reminderAlarmsSync(invoke: Invoke) {
+        val args = invoke.parseArgs(ReminderAlarmsArgs::class.java)
+        invoke.resolve(
+            Phase3Bridge.reminderAlarmsAction(
+                context = activity.applicationContext,
+                action = args.action,
+                id = args.id,
+                label = args.label,
+                triggerAtMs = args.triggerAtMs,
+                recurringDaily = args.recurringDaily,
+            ),
+        )
+    }
+
+    @Command
+    fun companionMood(invoke: Invoke) {
+        val svc = service()
+        val locked = svc?.isDeviceLocked() == true
+        val pkg = svc?.snapshot()?.app ?: ""
+        val capturing = ScreenCaptureService.lastStatus == "capturing"
+        invoke.resolve(
+            Phase3Bridge.companionMood(
+                deviceLocked = locked,
+                activePackage = pkg,
+                awaitingApproval = false,
+                stuckError = false,
+                lookingOrListening = WakeWordService.isListening || capturing,
+                working = false,
+            ),
+        )
+    }
+
+    @Command
+    fun screenSafeText(invoke: Invoke) {
+        val svc = service() ?: return invoke.resolve(serviceOff())
+        if (svc.isDeviceLocked()) {
+            invoke.resolve(result(false, "The phone is locked; cannot read screen.").apply { put("code", "device_locked") })
+            return
+        }
+        val snapshot = svc.snapshot()
+        val summaries = snapshot.nodes.map { n ->
+            ScreenPrivacyFilter.NodeSummary(
+                text = n.text,
+                description = n.description,
+                isPassword = n.password,
+                packageName = snapshot.app,
+            )
+        }
+        invoke.resolve(Phase3Bridge.safeScreenText(summaries, snapshot.app))
+    }
+
+    @Command
+    fun recognizeTextOffline(invoke: Invoke) {
+        val args = invoke.parseArgs(RecognizeTextOfflineArgs::class.java)
+        Phase3Bridge.recognizeTextOffline(args.base64, args.useLastCapture) { res ->
+            invoke.resolve(res)
+        }
+    }
+}
+
+@InvokeArg
+internal class ScreenCaptureConsumeArgs {
+    var clearOnly: Boolean = false
+}
+
+@InvokeArg
+internal class VoiceAuthActionArgs {
+    var action: String = "status"
+    var profileId: String = ""
+}
+
+@InvokeArg
+internal class EventLogActionArgs {
+    var action: String = "list"
+    var id: String = ""
+    var category: String = "system"
+    var title: String = ""
+    var detail: String = ""
+    var outcome: String = "info"
+    var sinceMs: Long = 0L
+    var limit: Int = 50
+}
+
+@InvokeArg
+internal class ReminderAlarmsArgs {
+    var action: String = "list"
+    var id: String = ""
+    var label: String = ""
+    var triggerAtMs: Long = 0L
+    var recurringDaily: Boolean = false
+}
+
+@InvokeArg
+internal class RecognizeTextOfflineArgs {
+    var base64: String = ""
+    var useLastCapture: Boolean = false
 }
