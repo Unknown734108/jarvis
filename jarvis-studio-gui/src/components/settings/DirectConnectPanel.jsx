@@ -13,6 +13,7 @@ import { proactiveBgBridge } from "../../brain/platform/phase3Bridge";
 import { formatCallSummary, missingDirectConnectPermissions } from "../../brain/directConnect";
 import { sharedTelephonyClient } from "../../brain/telephony/client";
 import { buildPersonalBriefing } from "../../brain/telephony/briefing";
+import { sharedInternetCallingClient } from "../../brain/internetCalling";
 
 export default function DirectConnectPanel() {
   const [loading, setLoading] = useState(true);
@@ -140,10 +141,11 @@ export default function DirectConnectPanel() {
   const triggerEmergencyStop = async () => {
     setBusy(true);
     try {
+      sharedInternetCallingClient.emergencyStop();
       const res = await sharedTelephonyClient.emergencyStop("");
       setPrefs(sharedTelephonyClient.getPrefs());
       setHistory(sharedTelephonyClient.listHistory());
-      setNote(`Emergency STOP: ${res.reason}`);
+      setNote(`Emergency STOP: ${res.reason} Internet calling halted.`);
       await proactiveBgBridge.syncConfig({ enabled: false, privacyMode: true, autonomousCallingOptIn: false });
     } finally {
       setBusy(false);
@@ -151,6 +153,7 @@ export default function DirectConnectPanel() {
   };
 
   const revokeConfig = () => {
+    sharedInternetCallingClient.saveConfig({ backendUrl: "", deviceToken: "", allowInternetCalls: false });
     const next = sharedTelephonyClient.savePrefs({
       backendUrl: "",
       registeredNumberMasked: "",
@@ -162,6 +165,20 @@ export default function DirectConnectPanel() {
     sharedTelephonyClient.clearHistory();
     setHistory([]);
     setNote("Direct Connect calling configuration revoked locally.");
+  };
+
+  const [icallCfg, setIcallCfg] = useState(() => sharedInternetCallingClient.getConfig());
+  const [icallHealth, setIcallHealth] = useState(null);
+  const checkInternetCalling = async () => {
+    setBusy(true);
+    try {
+      setIcallHealth(await sharedInternetCallingClient.checkHealth());
+    } finally {
+      setBusy(false);
+    }
+  };
+  const updateIcall = (patch) => {
+    setIcallCfg(sharedInternetCallingClient.saveConfig(patch));
   };
 
   const caps = snapshot?.capabilities;
@@ -178,10 +195,48 @@ export default function DirectConnectPanel() {
 
   return (
     <div className="sp-sheet">
-      <Group title="A. AI Telephony Dashboard">
+      <Group title="Primary · Internet-Only AI Calling (LiveKit + FCM)">
+        <p className="sp-desc">
+          Works over Wi-Fi or mobile data — no SIM card, cellular voice signal, or Exotel required.
+          Call screen uses standard Android telephone UI (no Blip character during calls).
+        </p>
+        <div className="sp-field">
+          <label className="sp-label" htmlFor="astra-icall-url">
+            Internet calling backend URL
+          </label>
+          <input
+            id="astra-icall-url"
+            className="sp-input sp-mono"
+            type="url"
+            value={icallCfg.backendUrl}
+            onChange={(e) => updateIcall({ backendUrl: e.target.value })}
+            placeholder="https://your-livekit-orchestrator.example"
+          />
+        </div>
+        <Toggle
+          label="Allow incoming ASTRA internet calls"
+          hint="Permits high-priority FCM push delivery and standard CallStyle ring notifications."
+          checked={icallCfg.allowInternetCalls}
+          onChange={(v) => updateIcall({ allowInternetCalls: v })}
+        />
+        <div className="astra-row-actions" style={{ flexWrap: "wrap", gap: 6 }}>
+          <button type="button" className="sp-btn" onClick={checkInternetCalling} disabled={busy}>
+            Check LiveKit &amp; FCM Status
+          </button>
+        </div>
+        {icallHealth && (
+          <p className="sp-desc">
+            {icallHealth.reachable
+              ? `Online · LiveKit: ${icallHealth.livekitConfigured ? "ready" : "unconfigured"} · FCM: ${icallHealth.fcmConfigured ? "ready" : "unconfigured"}`
+              : `Offline / unconfigured: ${icallHealth.error || "unreachable"}`}
+          </p>
+        )}
+      </Group>
+
+      <Group title="Optional · Exotel PSTN Calling (India-first)">
         <div className="astra-stat-banner">
           <div className="astra-stat-main">
-            <span className="astra-eyebrow">Direct Connect · Exotel (India-first)</span>
+            <span className="astra-eyebrow">Direct Connect · Exotel (Optional SIM/PSTN)</span>
             <strong>
               {loading
                 ? "Checking device & backend…"
