@@ -46,6 +46,7 @@ class WakeWordManager(
      *  until [CommandCapture] heard it end or [stop]. `speech` is false when nothing past
      *  the wake word sounded like speech. */
     private val onClip: (audio: ShortArray, speech: Boolean) -> Unit,
+    private val onFatalError: (reason: String) -> Unit = {},
 ) {
     companion object {
         private const val TAG = "JarvisWW"
@@ -53,10 +54,8 @@ class WakeWordManager(
         private const val SAMPLE_RATE = 16_000
         /** 80 ms — the step the model scores on (the library's BUFFER_SIZE_IN_SHORTS). */
         private const val CHUNK = 1280
-        // 0.35 (was 0.4): genuine "Hey Jarvis" peaks ~0.6–0.99 on-device while ambient
-        // noise sat ≤0.26 in testing, so a slightly lower bar fires a touch sooner and
-        // catches softer/faster utterances. Conversation can clear it too; the pre-roll
-        // check in wakeword.ts is what rejects those.
+        /** Log one low-noise diagnostic heartbeat every ~10 s (125 × 80 ms chunks). */
+        private const val HEARTBEAT_CHUNKS = 125L
         private const val PREFS = "jarvis_wake"
         private const val KEY_SENSITIVITY = "sensitivity"
         private const val KEY_IDENTITY = "identity"
@@ -95,7 +94,7 @@ class WakeWordManager(
                 .getInt(KEY_SENSITIVITY, WakeSensitivity.DEFAULT_LEVEL),
         )
         private const val COOLDOWN_MS = 3_000L
-        /** 3 s of history: "Hey Jarvis" plus room for a slow speaker. */
+        /** 3 s of history: "Hey Astra" plus room for a slow speaker. */
         private const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 3
 
         /** Outlives any one manager: release() cancels [scope] right after stop(). */
@@ -109,12 +108,19 @@ class WakeWordManager(
     private var runner: OnnxModelRunner? = null
     private val ring = PreRollRing(PRE_ROLL_SAMPLES)
     private val noise = NoiseFloor()
+    private val health = WakeWordHealth()
     /** The command being recorded after a detection (null = idle-listening). */
     private var capture: CommandCapture? = null
 
     /** True while a detection's command is still being recorded. */
     val capturing: Boolean
         @Synchronized get() = capture != null
+
+    /** True only when the listen loop is active AND health is listening/capturing (not error/degraded). */
+    val isHealthy: Boolean
+        get() = job != null && health.snapshot().isHealthy
+
+    fun healthSnapshot(): WakeWordHealth.Snapshot = health.snapshot()
 
     @Synchronized
     private fun beginCapture() {
@@ -130,6 +136,7 @@ class WakeWordManager(
         if (!done) return null
         capture = null
         noise.release()
+        health.onCaptureEnded()
         android.util.Log.i(
             TAG,
             "command end speech=${c.speech} rms=${"%.4f".format(noise.lastRms)} floor=${"%.4f".format(noise.floor)}",
@@ -137,10 +144,7 @@ class WakeWordManager(
         return c
     }
 
-    /** Set right before returning false from [start] — the real reason the engine
-     *  didn't come up, so the caller can tell a genuine mic/permission problem
-     *  apart from e.g. a one-off model-asset failure instead of blaming
-     *  "microphone access" for everything indiscriminately. */
+    /** Set right before returning false from [start] or aborting after consecutive failures. */
     var lastError: String? = null
         private set
 
@@ -152,30 +156,31 @@ class WakeWordManager(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
             ) { "RECORD_AUDIO permission is required for wake word detection" }
-            // Prefer an optional hey_astra.onnx asset when bundled; otherwise fall back
-            // to the existing bundled hey_jarvis.onnx acoustic model (plus melspectrogram.onnx
-            // and embedding_model.onnx in src/main/assets).
             val assets = context.applicationContext.assets
             val available = assets.list("")?.toSet() ?: emptySet()
             val identity = getIdentity(context)
-            val wakeAsset = when {
-                identity == IDENTITY_JARVIS && "hey_jarvis.onnx" in available -> "hey_jarvis.onnx"
-                "hey_astra.onnx" in available -> "hey_astra.onnx"
-                else -> "hey_jarvis.onnx"
+            val wakeAsset = WakeAssetPolicy.selectWakeModel(identity, available)
+            val missing = WakeAssetPolicy.missingAssets(wakeAsset, available)
+            check(missing.isEmpty() && wakeAsset != null) {
+                "Missing wake-word ONNX assets: ${missing.joinToString(", ")}"
             }
-            android.util.Log.i(TAG, "loading $wakeAsset (identity=$identity)")
+            health.onStarting(wakeAsset)
+            android.util.Log.i(TAG, "loading $wakeAsset (identity=$identity, threshold=${"%.2f".format(threshold(context))})")
             val r = OnnxModelRunner(assets, wakeAsset)
             runner = r
             val p = AudioProcessor(assets, r)
             processor = p
             job = scope.launch {
                 var lastFire = 0L
+                var aborted = false
                 // A mic hiccup must not end detection for good: pause briefly and
                 // re-open the microphone for as long as we're running.
-                while (isActive) {
+                while (isActive && !aborted) {
                     try {
                         mic().collect { chunk ->
                             ring.write(chunk)
+                            val rms = chunkRms(chunk)
+                            health.onChunk(rms, isAllZeroPcm(chunk))
                             val now = System.currentTimeMillis()
                             val loud = noise.loud(chunk)
                             advanceCapture(chunk, loud, force = false)?.let { c ->
@@ -184,56 +189,105 @@ class WakeWordManager(
                             val score = try {
                                 p.predictWakeWord(FloatArray(chunk.size) { chunk[it] / 32768f })
                             } catch (e: Exception) {
-                                android.util.Log.w(TAG, "inference failed: ${e.message}")
+                                val errMsg = "${e.javaClass.simpleName}: ${e.message ?: "no detail"}"
+                                android.util.Log.w(TAG, "inference failed: $errMsg")
+                                if (health.onInferenceError(errMsg)) {
+                                    aborted = true
+                                    val snap = health.snapshot()
+                                    lastError = snap.error
+                                    android.util.Log.e(TAG, "aborting wake word: ${snap.error}")
+                                    withContext(Dispatchers.Main) { onFatalError(snap.error) }
+                                    return@collect
+                                }
                                 return@collect
+                            }
+                            health.onInferenceOk(score, capturing)
+                            val snap = health.snapshot()
+                            if (snap.chunks % HEARTBEAT_CHUNKS == 0L) {
+                                android.util.Log.i(
+                                    TAG,
+                                    "heartbeat state=${snap.state} model=${snap.model} src=${snap.audioSource} chunks=${snap.chunks} rms=${"%.4f".format(snap.lastRms)} score=${"%.3f".format(snap.lastScore)} peak=${"%.3f".format(snap.peakScore)} errs=${snap.totalInferenceErrors}",
+                                )
                             }
                             if (score > threshold(context) && now - lastFire >= COOLDOWN_MS && !capturing) {
                                 lastFire = now
-                                android.util.Log.i(TAG, "DETECTION score=${"%.3f".format(score)}")
+                                android.util.Log.i(TAG, "DETECTION model=${snap.model} src=${snap.audioSource} score=${"%.3f".format(score)} thresh=${"%.2f".format(threshold(context))}")
+                                health.onDetection(score)
                                 beginCapture()
                                 withContext(Dispatchers.Main) { onDetected(score) }
                             }
                         }
                     } catch (e: Exception) {
-                        if (!isActive) break
-                        android.util.Log.w(TAG, "microphone hiccup: ${e.message}")
+                        if (!isActive || aborted) break
+                        val msg = "microphone hiccup: ${e.javaClass.simpleName}: ${e.message}"
+                        android.util.Log.w(TAG, msg)
+                        lastError = msg
+                        if (e is SecurityException) {
+                            aborted = true
+                            health.onFatal(msg)
+                            withContext(Dispatchers.Main) { onFatalError(msg) }
+                            break
+                        }
+                        health.onDegraded(msg)
                     }
-                    delay(500L)
+                    if (!aborted) delay(500L)
                 }
             }
-            android.util.Log.i(TAG, "listening")
+            android.util.Log.i(TAG, "wake-word loop started (model=$wakeAsset)")
             true
         } catch (e: Exception) {
-            lastError = e.message ?: e.javaClass.simpleName
-            android.util.Log.e(TAG, "start() failed: ${e.javaClass.simpleName}: ${e.message}", e)
+            val msg = e.message ?: e.javaClass.simpleName
+            lastError = msg
+            health.onFatal(msg)
+            android.util.Log.e(TAG, "start() failed: ${e.javaClass.simpleName}: $msg", e)
             stop()
             false
         }
     }
 
-    /** 16 kHz mono PCM in 80 ms chunks, recorded on the IO pool so inference never
-     *  holds up the microphone (the library's AudioRecorder, minus the float copy). */
+    /** 16 kHz mono PCM in 80 ms chunks. Prefers VOICE_RECOGNITION for speech/wake accuracy
+     *  (especially on Samsung One UI), falling back to raw MIC if unavailable. */
     @SuppressLint("MissingPermission") // checked in start()
     private fun mic(): Flow<ShortArray> = flow {
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val rec = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            maxOf(min, CHUNK * 2),
-        )
+        val bufBytes = maxOf(min, CHUNK * 2)
+        var rec: AudioRecord? = null
+        var chosenName = ""
+        for (srcName in WakeAudioPolicy.preferredSources) {
+            val sourceConst = if (srcName == WakeAudioPolicy.SOURCE_VOICE_RECOGNITION) {
+                MediaRecorder.AudioSource.VOICE_RECOGNITION
+            } else {
+                MediaRecorder.AudioSource.MIC
+            }
+            val candidate = AudioRecord(
+                sourceConst,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufBytes,
+            )
+            if (candidate.state == AudioRecord.STATE_INITIALIZED) {
+                rec = candidate
+                chosenName = srcName
+                break
+            } else {
+                candidate.release()
+                android.util.Log.w(TAG, "AudioRecord failed to initialize for $srcName; trying fallback")
+            }
+        }
+        val activeRec = rec ?: error("Failed to initialize AudioRecord (VOICE_RECOGNITION and MIC)")
+        health.onAudioStarted(chosenName)
+        android.util.Log.i(TAG, "AudioRecord initialized source=$chosenName rate=$SAMPLE_RATE chunk=$CHUNK")
         try {
-            check(rec.state == AudioRecord.STATE_INITIALIZED) { "Failed to initialize AudioRecord" }
             val buf = ShortArray(CHUNK)
-            rec.startRecording()
-            while (currentCoroutineContext().isActive) {
-                val n = rec.read(buf, 0, CHUNK)
+            activeRec.startRecording()
+            while (currentCoroutineContext().isActive && health.snapshot().state != WakeWordHealth.STATE_ERROR) {
+                val n = activeRec.read(buf, 0, CHUNK)
                 if (n > 0) emit(buf.copyOf(n))
             }
         } finally {
-            if (rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) rec.stop()
-            rec.release()
+            if (activeRec.recordingState == AudioRecord.RECORDSTATE_RECORDING) activeRec.stop()
+            activeRec.release()
         }
     }.flowOn(Dispatchers.IO)
 
@@ -247,6 +301,7 @@ class WakeWordManager(
         job = null
         processor = null
         runner = null
+        health.onStopped()
         // Cancelling only ASKS the loop to stop, and closing the ONNX sessions while an
         // OrtSession.run is still in flight on another thread SIGABRT'd the whole process
         // (2026-09-23), which also left Android marking our accessibility service

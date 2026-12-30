@@ -66,12 +66,23 @@ internal object EcosystemHealth {
             .put("notifications", NotificationManagerCompat.from(context).areNotificationsEnabled())
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val wake = WakeWordService.healthSnapshot()
         return JSONObject().put("ok", true)
             .put("appVersion", context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "")
-            .put("sdk", Build.VERSION.SDK_INT).put("permissions", permissions)
+            .put("sdk", Build.VERSION.SDK_INT)
+            .put("manufacturer", Build.MANUFACTURER ?: "")
+            .put("permissions", permissions)
             .put("batteryExempt", power.isIgnoringBatteryOptimizations(context.packageName))
             .put("backgroundRestricted", Build.VERSION.SDK_INT >= 28 && activityManager.isBackgroundRestricted)
             .put("wakeListening", WakeWordService.isListening)
+            .put("wakeRunning", WakeWordService.isRunning)
+            .put("wakeState", wake.state)
+            .put("wakeModel", wake.model)
+            .put("wakeAudioSource", wake.audioSource)
+            .put("wakeError", wake.error)
+            .put("wakePeakScore", wake.peakScore.toDouble())
+            .put("wakeChunks", wake.chunks)
+            .put("wakeMicMuted", wake.micMuted)
             .put("portableBackground", false)
     }
 

@@ -59,10 +59,21 @@ class WakeWordService : Service() {
         @Volatile
         var onDetected: (() -> Unit)? = null
 
-        /** True once the service is up AND its listener actually started (not just
-         *  that onCreate() ran) — what callers need to know "is it really working". */
+        /** True only once the service is up AND its listener is genuinely healthy (not error/degraded). */
         val isListening: Boolean
+            get() = instance?.manager?.isHealthy == true
+
+        /** True whenever a manager instance exists, even if temporarily degraded. */
+        val isRunning: Boolean
             get() = instance?.manager != null
+
+        /** Latest native wake-word health snapshot for truthful JS/UI diagnostics. */
+        fun healthSnapshot(): WakeWordHealth.Snapshot =
+            instance?.manager?.healthSnapshot()
+                ?: WakeWordHealth.Snapshot(
+                    state = if (!lastError.isNullOrBlank()) WakeWordHealth.STATE_ERROR else WakeWordHealth.STATE_STOPPED,
+                    error = lastError.orEmpty(),
+                )
 
         /** The reason the LAST start attempt failed, if any — read after the service
          *  has already torn itself down (stopSelf() clears [instance] via onDestroy,
@@ -193,6 +204,11 @@ class WakeWordService : Service() {
                     speech,
                 ),
             )
+        },
+        onFatalError = { reason ->
+            lastError = reason
+            android.util.Log.e(TAG, "fatal wake error → stopSelf (reason=$reason)")
+            stopSelf()
         },
     )
 

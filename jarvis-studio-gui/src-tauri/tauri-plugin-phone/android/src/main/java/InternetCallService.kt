@@ -1,5 +1,6 @@
 package com.jarvis.phone
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -14,6 +16,30 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.core.content.ContextCompat
+
+/** Pure-Kotlin Android 14–16 foreground-service type policy for Internet calls. */
+internal object InternetCallFgsPolicy {
+    enum class FgsMode { PHONE_CALL, MICROPHONE, STOP }
+
+    fun modeFor(action: String?, micGranted: Boolean): FgsMode = when (action) {
+        InternetCallService.ACTION_INCOMING -> FgsMode.PHONE_CALL
+        InternetCallService.ACTION_ANSWER -> if (micGranted) FgsMode.MICROPHONE else FgsMode.PHONE_CALL
+        else -> FgsMode.STOP
+    }
+
+    /** Exact bitmask for `startForeground(id, notif, type)` on API 29+. */
+    fun serviceTypeMask(mode: FgsMode, sdkInt: Int): Int = when {
+        sdkInt < Build.VERSION_CODES.Q -> 0
+        mode == FgsMode.MICROPHONE && sdkInt >= Build.VERSION_CODES.R ->
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        mode == FgsMode.MICROPHONE ->
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+        mode == FgsMode.PHONE_CALL ->
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+        else -> 0
+    }
+}
 
 /**
  * Compliant Android foreground service for ASTRA Internet-Only Voice Calls.
@@ -23,8 +49,12 @@ import androidx.core.app.Person
  *   launcher icon, Answer/Decline/End actions, optional full-screen intent ONLY
  *   when permitted by Android 14+ (`canUseFullScreenIntent`). NO Blip character.
  *
- * Security / Honesty:
- *   - Uses `foregroundServiceType="microphone"` only during active/answered call.
+ * Security / Android 14–16 FGS Safety:
+ *   - Uses `foregroundServiceType="phoneCall"` while ringing — NEVER claims
+ *     `microphone` before the user explicitly taps Answer.
+ *   - Upgrades to `phoneCall|microphone` on `ACTION_ANSWER` ONLY when
+ *     `RECORD_AUDIO` permission is granted (otherwise stays `phoneCall` and
+ *     records `mic_permission_required` honestly instead of crashing).
  *   - Force-stopped apps cannot receive calls; documented honestly.
  *   - STOP / End immediately releases notification and marks call ended/cancelled.
  */
@@ -47,17 +77,23 @@ class InternetCallService : Service() {
                 )
                 if (status == "accepted") {
                     currentSnapshot = snap
+                    lastCallNote = ""
                     val notif = buildIncomingNotification(this, snap)
-                    startForegroundCompat(NOTIFICATION_ID, notif)
+                    startForegroundCompat(NOTIFICATION_ID, notif, InternetCallFgsPolicy.FgsMode.PHONE_CALL)
                 }
             }
             ACTION_ANSWER -> {
+                val micGranted = ContextCompat.checkSelfPermission(
+                    this, Manifest.permission.RECORD_AUDIO,
+                ) == PackageManager.PERMISSION_GRANTED
+                val mode = InternetCallFgsPolicy.modeFor(ACTION_ANSWER, micGranted)
                 val (next, ok) = InternetCallStateMachine.transition(
                     currentSnapshot, InternetCallStateMachine.State.CONNECTING, now,
                 )
                 if (ok) {
                     currentSnapshot = next
-                    startForegroundCompat(NOTIFICATION_ID, buildOngoingNotification(this, next))
+                    lastCallNote = if (micGranted) "" else "mic_permission_required"
+                    startForegroundCompat(NOTIFICATION_ID, buildOngoingNotification(this, next, micGranted), mode)
                 }
             }
             ACTION_DECLINE -> {
@@ -86,6 +122,7 @@ class InternetCallService : Service() {
                 }
                 val (next, _) = InternetCallStateMachine.transition(currentSnapshot, target, now, reason)
                 currentSnapshot = next
+                lastCallNote = ""
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -93,9 +130,10 @@ class InternetCallService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundCompat(id: Int, notification: Notification) {
+    private fun startForegroundCompat(id: Int, notification: Notification, mode: InternetCallFgsPolicy.FgsMode) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            val mask = InternetCallFgsPolicy.serviceTypeMask(mode, Build.VERSION.SDK_INT)
+            startForeground(id, notification, mask)
         } else {
             startForeground(id, notification)
         }
@@ -119,6 +157,30 @@ class InternetCallService : Service() {
         const val EXTRA_REASON = "reason"
         const val EXTRA_SEVERITY = "severity"
         const val EXTRA_EXPIRES_AT = "expires_at"
+
+        @Volatile
+        internal var lastCallNote: String = ""
+
+        /** Posts an incoming CallStyle notification WITHOUT starting a microphone FGS. */
+        fun postIncomingNotificationOnly(
+            context: Context,
+            callId: String,
+            room: String,
+            reason: String,
+            severity: String = "HIGH",
+            expiresAt: Long = System.currentTimeMillis() + 45_000L,
+        ): Boolean {
+            ensureChannels(context)
+            val now = System.currentTimeMillis()
+            val (snap, status) = InternetCallStateMachine.acceptIncoming(
+                currentSnapshot, callId, room, reason, severity, expiresAt, now,
+            )
+            if (status != "accepted") return false
+            currentSnapshot = snap
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+            nm.notify(NOTIFICATION_ID, buildIncomingNotification(context, snap))
+            return true
+        }
 
         @Volatile
         internal var currentSnapshot = InternetCallStateMachine.Snapshot()
@@ -199,13 +261,19 @@ class InternetCallService : Service() {
         private fun buildOngoingNotification(
             context: Context,
             snap: InternetCallStateMachine.Snapshot,
+            micGranted: Boolean = true,
         ): Notification {
             val caller = Person.Builder().setName("ASTRA").setImportant(true).build()
             val endPi = servicePending(context, ACTION_END, 104)
+            val statusText = if (micGranted) {
+                "Internet call · ${snap.state.wire}"
+            } else {
+                "Internet call · allow microphone to talk"
+            }
             return NotificationCompat.Builder(context, CHANNEL_CALLS)
                 .setSmallIcon(android.R.drawable.sym_call_outgoing)
                 .setContentTitle("ASTRA")
-                .setContentText("Internet call · ${snap.state.wire}")
+                .setContentText(statusText)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setOngoing(true)
                 .setStyle(NotificationCompat.CallStyle.forOngoingCall(caller, endPi))

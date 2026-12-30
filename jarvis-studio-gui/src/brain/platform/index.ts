@@ -22,10 +22,19 @@ export interface NativeHealth {
   ok: boolean;
   appVersion: string;
   sdk: number;
+  manufacturer?: string;
   permissions: Record<string, boolean>;
   batteryExempt: boolean;
   backgroundRestricted: boolean;
   wakeListening: boolean;
+  wakeRunning?: boolean;
+  wakeState?: string;
+  wakeModel?: string;
+  wakeAudioSource?: string;
+  wakeError?: string;
+  wakePeakScore?: number;
+  wakeChunks?: number;
+  wakeMicMuted?: boolean;
   portableBackground: boolean;
 }
 export const readEcosystemHealth = () => phoneJson<NativeHealth>("health_status", {});

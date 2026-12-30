@@ -18,7 +18,10 @@ import { base64ToBytes } from "../tools/base64";
 export type WakeIdentity = "jarvis" | "astra" | "both";
 
 const WAKE_JARVIS = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?j[ae][rv]+i[s5]\b/i;
-const WAKE_ASTRA = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?a[sz]tr[ae]\b/i;
+/** Covers Indian-English / Whisper transcriptions of "Astra":
+ *  Astra, Ashtra, Asta, Astro, Extra, Ostra, Aztra, Austra. */
+const ASTRA_NAME = "(?:a[sz]h?tr[aeo]|asta|extra|ostra|austra)";
+const WAKE_ASTRA = new RegExp(`\\b(?:(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\\s+)?${ASTRA_NAME}\\b`, "i");
 
 /** "Hey Jarvis" the way a recogniser writes it: a greeting, then the name. Whisper also
  *  spells the name Jervis, Javis or Travis, and hears "Hey" as "Kay" or "A." (live
@@ -27,10 +30,13 @@ const WAKE_ASTRA = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?a[sz]tr[ae]\b/i;
 const WAKE_PHRASE_JARVIS =
   /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)(?:j|ch|tr)[ae]r?v[aeiu]s\b/i;
 
-/** "Hey Astra" / "Astra" wake phrase pattern for transcript verification and future
- *  `hey_astra.onnx` model pairing. Note: bundled offline ONNX is still `hey_jarvis.onnx`. */
-const WAKE_PHRASE_ASTRA =
-  /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)a[sz]tr[ae]\b/i;
+/** "Hey Astra" wake phrase pattern for transcript verification paired with `hey_astra.onnx`.
+ *  Requires an explicit greeting token so bare words like "I need extra time",
+ *  "made by astro", or "my Astra app" never false-trigger. */
+const WAKE_PHRASE_ASTRA = new RegExp(
+  `(?:\\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\\b[\\s,.!-]*|\\ba[.,!]\\s*)${ASTRA_NAME}\\b`,
+  "i",
+);
 
 function wakeRegexFor(identity: WakeIdentity): RegExp {
   if (identity === "astra") return WAKE_PHRASE_ASTRA;
@@ -111,17 +117,39 @@ export function commandAfterWake(text: string, identity: WakeIdentity = "jarvis"
   return end < 0 ? null : stripWake(text.slice(end), identity);
 }
 
+export interface WakeHealthSnapshot {
+  state: "stopped" | "starting" | "listening" | "capturing" | "degraded" | "error";
+  listening: boolean;
+  running: boolean;
+  model: string;
+  audioSource: string;
+  error: string;
+  chunks: number;
+  lastScore: number;
+  peakScore: number;
+  lastDetectionScore: number;
+  lastRms: number;
+  inferenceErrors: number;
+  micMuted: boolean;
+}
+
 export interface WakeWordOpts {
   groqKey?: string;
-  vertexSaJson?: string; // not used to transcribe (that's in `transcribe`) — only to
-  // compute the config signature so syncWakeWord() knows when to restart the engine.
+  vertexSaJson?: string; // used to transcribe & compute signature
   /** `prompt: ""` asks for no vocabulary prompt (the wake check needs an unbiased ear). */
   transcribe?: (blob: Blob, o?: { prompt?: string }) => Promise<string>;
-  /** Wake-phrase identity checked in the transcript: "astra", "jarvis", or "both" (default). */
+  /** Wake-phrase identity checked in the transcript: "astra", "jarvis", or "both". */
   wakeIdentity?: WakeIdentity;
   isBusy: () => boolean;
   onStatus?: (s: "listening" | "idle") => void;
   onCommand: (text: string) => void;
+  /** Fired when "Hey Astra" was heard with no trailing command (or quiet pre-roll clip)
+   *  so the UI can open active follow-up listening instead of silently dropping it. */
+  onBareWake?: (reason: "bare" | "quiet" | "no_stt") => void;
+  /** Fired when speech was transcribed after a wake trigger but didn't match the wake phrase. */
+  onRejectedWake?: (heard: string) => void;
+  /** Fired on health state changes or periodic diagnostic updates. */
+  onHealth?: (snap: WakeHealthSnapshot) => void;
   onError?: (msg: string) => void;
   onFatal?: (msg: string) => void;
 }
@@ -263,6 +291,53 @@ export class WakeWordListener {
     }
   }
 
+  private lastHealthKey = "";
+  private lastHealthEmitAt = 0;
+
+  private emitHealth(st: {
+    listening?: boolean;
+    running?: boolean;
+    state?: string;
+    model?: string;
+    audioSource?: string;
+    error?: string;
+    chunks?: number;
+    lastScore?: number;
+    peakScore?: number;
+    lastDetectionScore?: number;
+    lastRms?: number;
+    inferenceErrors?: number;
+    micMuted?: boolean;
+  }): void {
+    if (!this.opts.onHealth) return;
+    const state = (st.state as WakeHealthSnapshot["state"]) || (st.listening ? "listening" : "stopped");
+    const snap: WakeHealthSnapshot = {
+      state,
+      listening: Boolean(st.listening),
+      running: Boolean(st.running ?? st.listening),
+      model: st.model || "",
+      audioSource: st.audioSource || "",
+      error: st.error || "",
+      chunks: typeof st.chunks === "number" ? st.chunks : 0,
+      lastScore: typeof st.lastScore === "number" ? st.lastScore : -1,
+      peakScore: typeof st.peakScore === "number" ? st.peakScore : -1,
+      lastDetectionScore: typeof st.lastDetectionScore === "number" ? st.lastDetectionScore : -1,
+      lastRms: typeof st.lastRms === "number" ? st.lastRms : 0,
+      inferenceErrors: typeof st.inferenceErrors === "number" ? st.inferenceErrors : 0,
+      micMuted: Boolean(st.micMuted),
+    };
+    const key = `${snap.state}|${snap.listening}|${snap.model}|${snap.audioSource}|${snap.error}|${snap.micMuted}|${snap.inferenceErrors}`;
+    const now = Date.now();
+    // Emit immediately on any state/error change; throttle numeric telemetry to ~1 Hz.
+    if (key !== this.lastHealthKey || now - this.lastHealthEmitAt >= 1000) {
+      this.lastHealthKey = key;
+      this.lastHealthEmitAt = now;
+      this.opts.onHealth(snap);
+    }
+  }
+
+  private lastReportedNativeError = "";
+
   private async pollOnce(): Promise<void> {
     // Skip while onWake() is handling a command — it polls for the clip itself. But never trust
     // that flag indefinitely: if it has been set longer than a whole cycle could
@@ -276,7 +351,24 @@ export class WakeWordListener {
       void invoke("plugin:phone|start_wake_word").catch(() => {});
       return;
     }
-    type WakeState = { seq?: number; listening?: boolean; preRoll?: string; speech?: boolean };
+    type WakeState = {
+      seq?: number;
+      listening?: boolean;
+      running?: boolean;
+      state?: string;
+      model?: string;
+      audioSource?: string;
+      error?: string;
+      chunks?: number;
+      lastScore?: number;
+      peakScore?: number;
+      lastDetectionScore?: number;
+      lastRms?: number;
+      inferenceErrors?: number;
+      micMuted?: boolean;
+      preRoll?: string;
+      speech?: boolean;
+    };
     let st: WakeState | null = null;
     try {
       st = (await invoke("plugin:phone|poll_wake_word")) as WakeState;
@@ -284,6 +376,7 @@ export class WakeWordListener {
       return; // transient bridge hiccup — just try again next tick
     }
     if (!st || !this.on) return;
+    this.emitHealth(st);
     const seq = typeof st.seq === "number" ? st.seq : 0;
     if (this.lastSeq < 0) {
       this.lastSeq = seq; // first poll: baseline, don't react to pre-existing detections
@@ -292,20 +385,43 @@ export class WakeWordListener {
       void this.onWake(st.preRoll ? { wav: st.preRoll, speech: st.speech !== false } : undefined);
       return;
     }
+    if (st.state === "error" && st.error && st.error !== this.lastReportedNativeError) {
+      this.lastReportedNativeError = st.error;
+      this.opts.onFatal?.(st.error);
+      return;
+    }
     if (st.listening) {
       this.notListeningStreak = 0;
+      this.lastReportedNativeError = "";
+    } else if (st.running) {
+      // Service is up but temporarily degraded (e.g. muted mic or recoverable hiccup):
+      // do not spam restarts; surface the real condition once.
+      this.notListeningStreak = 0;
+      if (st.error && st.error !== this.lastReportedNativeError) {
+        this.lastReportedNativeError = st.error;
+        this.opts.onError?.(st.error);
+      }
     } else {
       // Engine isn't up — (re)start it. On a fresh cold start the first attempts may
       // race the bridge; only surface a fatal if it stays down for a sustained stretch
-      // (~6s), which points at a genuine mic/asset failure rather than a startup blip.
+      // (~6s), which points at a genuine mic/asset/model failure rather than a startup blip.
       this.notListeningStreak += 1;
       void invoke("plugin:phone|start_wake_word").catch(() => {});
       if (this.notListeningStreak === 20) {
         this.opts.onFatal?.(
-          "Could not start on-device wake word — check that ASTRA has microphone access.",
+          st.error ||
+            "Could not start on-device wake word — check microphone permission and Wake Word diagnostics in Settings.",
         );
       }
     }
+  }
+
+  private hasSttCredential(): boolean {
+    return Boolean(
+      this.opts.transcribe ||
+        (this.opts.groqKey || "").trim() ||
+        (this.opts.vertexSaJson || "").trim(),
+    );
   }
 
   private async onWake(clip?: Clip): Promise<void> {
@@ -316,11 +432,24 @@ export class WakeWordListener {
     // still being recorded natively, and silence here would feel dead.
     this.opts.onStatus?.("listening");
     try {
+      // Local ONNX wake detection works even without cloud STT credentials (e.g. Gemini-only).
+      // Be truthful: tell the user we heard "Hey Astra" and why speech couldn't be transcribed.
+      if (!this.hasSttCredential()) {
+        this.opts.onStatus?.("idle");
+        this.opts.onBareWake?.("no_stt");
+        return;
+      }
+
       const c = clip ?? (await this.fetchClip());
       this.opts.onStatus?.("idle");
-      // No clip (a lost reply), or nothing said after the wake: don't pay the recogniser
-      // to invent a phantom command.
-      if (!c || !c.speech || !this.on) return;
+      if (!c || !this.on) return;
+
+      // Saying "Hey Astra" alone and pausing produces `speech === false`. Never drop
+      // silently — signal the host so it can show listening state / follow-up capture.
+      if (!c.speech) {
+        this.opts.onBareWake?.("quiet");
+        return;
+      }
 
       const identity: WakeIdentity = this.opts.wakeIdentity ?? "astra";
       const prompt =
@@ -341,14 +470,20 @@ export class WakeWordListener {
       // doesn't trigger a false wake.
       const clean = commandAfterWake(text, identity);
       if (clean === null) {
+        const snippet = text.trim().slice(0, 60);
         console.info(
-          `[wake] ignored — no "Hey ${identity === "jarvis" ? "Jarvis" : "Astra"}" in the clip: "${text.slice(0, 60)}"`,
+          `[wake] ignored — no "Hey ${identity === "jarvis" ? "Jarvis" : "Astra"}" in the clip: "${snippet}"`,
         );
+        this.opts.onRejectedWake?.(snippet);
         return;
       }
-      // Drop empty commands and Whisper's stock silence hallucinations ("thank you",
-      // "thanks for watching", …) so a wake with no real command doesn't fire a phantom turn.
-      if (clean && !isNoiseTranscript(clean) && this.on) {
+      // Bare "Hey Astra" (or wake followed only by silence hallucination): respond by
+      // opening follow-up listening rather than disappearing silently.
+      if (!clean || isNoiseTranscript(clean)) {
+        if (this.on) this.opts.onBareWake?.("bare");
+        return;
+      }
+      if (this.on) {
         this.opts.onCommand(clean);
         await this.settle();
       }
@@ -417,20 +552,18 @@ export class WakeWordListener {
 // ── App-global singleton ──────────────────────────────────────────────────────
 // The wake engine is a single, app-lived resource backed by an Android foreground
 // service — it's meant to OUTLIVE the React component tree, not be spun up and torn
-// down on every effect run. Tying its lifecycle to a useEffect's mount/cleanup was
-// the actual root-cause bug: React StrictMode (main.jsx) and rapid startup
-// re-renders mount → unmount → remount the effect, so a transient listener's async
-// native boot got torn down mid-flight, orphaning Tauri IPC callbacks ("[TAURI]
-// Couldn't find callback id …") and hanging boot() before start_wake_word ever
-// dispatched. This manager dedupes by config signature so EXACTLY ONE engine boots
-// no matter how many times the effect re-runs, and it only stops when the caller
-// explicitly asks (wake word turned off, or every credential removed).
+// down on every effect run. This manager dedupes by config signature so EXACTLY ONE
+// engine boots no matter how many times the effect re-runs, and only stops when the
+// caller explicitly turns wake word off. Local ONNX detection does NOT require cloud
+// STT credentials (Gemini-only setups still detect "Hey Astra" locally and report
+// truthfully when speech transcription needs a Groq key or Vertex SA).
 let current: WakeWordListener | null = null;
 let currentSig: string | null = null;
 
 /** Cheap, non-secret signature of the config that would change the engine. */
 function sigOf(opts: WakeWordOpts): string {
-  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""} ${opts.wakeIdentity || "astra"}`;
+  const hasStt = Boolean(opts.transcribe || (opts.groqKey || "").trim() || (opts.vertexSaJson || "").trim());
+  const s = `${opts.groqKey || ""} ${opts.vertexSaJson || ""} ${opts.wakeIdentity || "astra"} ${hasStt ? "stt1" : "stt0"}`;
   let h = 5381;
   for (let i = 0; i < s.length; i += 1) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return String(h >>> 0);
@@ -438,13 +571,12 @@ function sigOf(opts: WakeWordOpts): string {
 
 /**
  * Idempotently reconcile the wake engine to the desired state. Pass `null` to turn
- * it off. SAFE TO CALL ON EVERY RENDER: re-invoking with the same config is a no-op,
- * so it doesn't matter how many times (or how erratically) a React effect fires it.
- * Do NOT wire this to an effect's cleanup — let it own the lifecycle across renders.
+ * it off. Local wake detection runs whenever `opts` is non-null — independent of
+ * whether cloud STT credentials are configured.
  */
 export function syncWakeWord(opts: WakeWordOpts | null): void {
   if (!inTauri()) return;
-  if (!opts || (!(opts.groqKey || "").trim() && !(opts.vertexSaJson || "").trim())) {
+  if (!opts) {
     if (current) {
       current.stop();
       current = null;

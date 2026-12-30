@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import {
+  androidPlatform,
   getGrantedFolder,
   pickGrantedFolder,
   requestCalendarPermission,
@@ -1077,10 +1078,84 @@ export default function Settings({
           </Field>
         )}
         <div className="sp-field sp-row">
-          <span className="sp-label">Wake phrase</span>
-          <span className="sp-value sp-mono">{sysInfo.wakeWord || "hey_jarvis"}</span>
+          <span className="sp-label">Wake model</span>
+          <span className="sp-value sp-mono">
+            {sysInfo.wake_model || (wakePhrase === "jarvis" ? "hey_jarvis.onnx" : "hey_astra.onnx")}
+          </span>
         </div>
       </Group>
+      {IS_MOBILE && (
+        <Group title="Wake-word diagnostics">
+          {(() => {
+            const wh = sysInfo.wake_health;
+            const sttReady = Boolean(sysInfo.stt_ready ?? (sysInfo.has_groq_key || sysInfo.has_vertex_sa));
+            const engineState = wh?.state || sysInfo.wake_state || (wakeWordOn ? "starting" : "stopped");
+            const stateTone =
+              engineState === "listening" || engineState === "capturing"
+                ? "sp-lamp--on"
+                : "sp-lamp--warn";
+            return (
+              <>
+                <div className="sp-field sp-row">
+                  <span className="sp-label">Local detector</span>
+                  <span className={`sp-lamp ${stateTone}`}>
+                    {engineState === "listening"
+                      ? "Listening"
+                      : engineState === "capturing"
+                        ? "Capturing"
+                        : engineState === "degraded"
+                          ? "Degraded"
+                          : engineState === "error"
+                            ? "Error"
+                            : engineState === "starting"
+                              ? "Starting"
+                              : "Stopped"}
+                  </span>
+                </div>
+                <div className="sp-field sp-row">
+                  <span className="sp-label">Speech recognition</span>
+                  <span className={`sp-lamp ${sttReady ? "sp-lamp--on" : "sp-lamp--warn"}`}>
+                    {sttReady ? "Ready" : "Needs Groq / Vertex"}
+                  </span>
+                </div>
+                {wh && (
+                  <div className="sp-field">
+                    <p className="sp-desc sp-mono">
+                      {`src=${wh.audioSource || "pending"} · chunks=${wh.chunks || 0} · rms=${Number(wh.lastRms || 0).toFixed(4)} · score=${wh.lastScore >= 0 ? wh.lastScore.toFixed(2) : "—"} · peak=${wh.peakScore >= 0 ? wh.peakScore.toFixed(2) : "—"} · errs=${wh.inferenceErrors || 0}`}
+                    </p>
+                  </div>
+                )}
+                {!sttReady && (
+                  <Warn>
+                    Local “Hey Astra” detection can run without a Groq key, but transcribing your
+                    spoken command requires Groq Whisper or Vertex AI.
+                  </Warn>
+                )}
+                {wh?.error && <Warn>{wh.error}</Warn>}
+                {wh?.micMuted && (
+                  <Warn>
+                    Microphone is returning silence. Check Android mic privacy switch or competing
+                    voice apps.
+                  </Warn>
+                )}
+                <div className="sp-field">
+                  <p className="sp-desc">
+                    On Samsung One UI phones, background wake-word listening may be stopped unless
+                    ASTRA Battery is set to Unrestricted and removed from Deep sleeping apps.
+                  </p>
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    onClick={() => void androidPlatform.system.control("app_battery")}
+                  >
+                    Open App battery settings
+                  </button>
+                </div>
+              </>
+            );
+          })()}
+        </Group>
+      )}
       {gestureControls && (
         <Group>
           <ActionRow

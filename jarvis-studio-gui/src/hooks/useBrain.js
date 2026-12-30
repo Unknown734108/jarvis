@@ -1637,8 +1637,12 @@ export function useBrain() {
     onDispatchStart,
   ]);
 
+  const [wakeHealth, setWakeHealth] = useState(null);
+
   const sysInfo = useMemo(() => {
     const cfg = toBrainConfig(stored);
+    const sttReady = Boolean((stored.groqKey || "").trim() || (stored.vertexSaJson || "").trim());
+    const wakePhrase = normalizeWakeIdentity(stored.wakePhrase);
     return {
       needs_setup: secretsReady ? !hasKey : undefined,
       ecosystem_beta: stored.ecosystemBeta === true,
@@ -1653,14 +1657,18 @@ export function useBrain() {
       has_nvidia_key: Boolean(stored.nvidiaKey),
       has_tavily_key: Boolean(stored.tavilyKey),
       has_elevenlabs_key: Boolean(stored.elevenlabsKey),
+      stt_ready: sttReady,
       storage_dir: "device",
       model_override: stored.model || "",
       // The provider the user scoped routing to ("auto" or an id). Resolved, not
       // raw: a provider whose key was removed reads back as auto.
       provider_mode: cfg.providerScope || "auto",
       wake_word: stored.wakeWord !== false,
-      wake_phrase: normalizeWakeIdentity(stored.wakePhrase),
+      wake_phrase: wakePhrase,
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
+      wake_state: stored.wakeWord === false ? "stopped" : wakeHealth?.state || "starting",
+      wake_model: wakeHealth?.model || (wakePhrase === "jarvis" ? "hey_jarvis.onnx" : "hey_astra.onnx"),
+      wake_health: stored.wakeWord === false ? null : wakeHealth,
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: stored.tts === "elevenlabs" ? "elevenlabs" : "android",
       elevenlabs_voice_id: stored.elevenlabsVoiceId || "",
@@ -1683,7 +1691,7 @@ export function useBrain() {
       wa_allowed: typeof stored.waAllowed === "string" ? stored.waAllowed : "",
       wa_access: waAccess,
     };
-  }, [hasKey, secretsReady, stored, availableModels, routing, waAccess, pcVersion]);
+  }, [hasKey, secretsReady, stored, availableModels, routing, waAccess, pcVersion, wakeHealth]);
 
   // While the Remote Desktop live view is open, every command (typed OR spoken)
   // is meant for the PC on screen — so it goes STRAIGHT to the desktop's own
@@ -2636,6 +2644,7 @@ export function useBrain() {
   const [wakeTriggered, setWakeTriggered] = useState(0);
   const alwaysOn = stored.wakeWord !== false; // default ON once a key exists
   const setAlwaysOnMode = useCallback((on) => {
+    if (!on) setWakeHealth(null);
     setStored((prev) => {
       const next = { ...prev, wakeWord: Boolean(on) };
       saveStored(next);
@@ -2646,37 +2655,65 @@ export function useBrain() {
   useEffect(() => {
     const groqKey = (stored.groqKey || "").trim();
     const saJson = (stored.vertexSaJson || "").trim();
+    const hasStt = Boolean(groqKey || saJson);
     // Hand the desired state to the app-global singleton (brain/platform/wakeword).
-    // We deliberately do NOT create/destroy the engine here or tear it down on
-    // cleanup: the wake engine is an Android foreground service meant to outlive the
-    // React tree, and coupling it to this effect's mount/unmount was the actual bug
-    // (StrictMode + rapid startup re-renders tore its async native boot down
-    // mid-flight, so start_wake_word never dispatched). syncWakeWord() is idempotent
-    // by config signature — calling it every render is fine — and turns the engine
-    // off itself when the toggle/keys go away (opts=null below).
-    const wanted =
-      alwaysOn && (groqKey || saJson)
-        ? {
-            groqKey,
-            vertexSaJson: saJson,
-            transcribe: (blob, o) => transcribe(blob, { groqKey, vertexSaJson: saJson, ...o }),
-            isBusy: () => busyRef.current || listeningRef.current,
-            onStatus: (s) => {
-              if (s === "listening") setStatus("listening");
-              else setStatus((cur) => (cur === "listening" ? "idle" : cur));
-            },
-            onCommand: (text) => {
-              setWakeTriggered((n) => n + 1);
-              void sendMessage(text);
-            },
-            onError: (msg) => pushWarning(`Wake word: ${msg}`),
-            wakeIdentity: normalizeWakeIdentity(stored.wakePhrase),
-            onFatal: (msg) => pushWarning(`“Hey Astra” stopped: ${msg}`),
-          }
-        : null;
+    // Local ONNX wake detection runs independently of cloud STT credentials so
+    // Gemini-only setups still detect "Hey Astra" and explain truthfully what is
+    // needed for speech transcription.
+    const wanted = alwaysOn
+      ? {
+          groqKey,
+          vertexSaJson: saJson,
+          transcribe: hasStt
+            ? (blob, o) => transcribe(blob, { groqKey, vertexSaJson: saJson, ...o })
+            : undefined,
+          isBusy: () => busyRef.current || listeningRef.current,
+          onStatus: (s) => {
+            if (s === "listening") setStatus("listening");
+            else setStatus((cur) => (cur === "listening" ? "idle" : cur));
+          },
+          onCommand: (text) => {
+            setWakeTriggered((n) => n + 1);
+            void sendMessage(text);
+          },
+          onBareWake: (reason) => {
+            setWakeTriggered((n) => n + 1);
+            if (reason === "no_stt") {
+              pushWarning(
+                "Heard “Hey Astra”, but speech recognition needs a Groq API key (or Vertex SA) in Settings → API Keys.",
+              );
+              return;
+            }
+            // Bare "Hey Astra" or quiet pause after wake: open active follow-up listening
+            // instead of silently disappearing.
+            void startListen();
+          },
+          onRejectedWake: (heard) => {
+            if (heard) {
+              pushWarning(
+                `Wake trigger ignored — heard “${heard}” instead of “Hey Astra”.`,
+              );
+            } else {
+              pushWarning("Wake trigger ignored — no speech could be recognized.");
+            }
+          },
+          onHealth: (snap) => setWakeHealth(snap),
+          onError: (msg) => pushWarning(`Wake word: ${msg}`),
+          wakeIdentity: normalizeWakeIdentity(stored.wakePhrase),
+          onFatal: (msg) => pushWarning(`“Hey Astra” stopped: ${msg}`),
+        }
+      : null;
     syncWakeWord(wanted);
     return undefined; // singleton owns lifecycle across re-renders — no teardown here
-  }, [alwaysOn, stored.groqKey, stored.vertexSaJson, stored.wakePhrase, sendMessage, pushWarning]);
+  }, [
+    alwaysOn,
+    stored.groqKey,
+    stored.vertexSaJson,
+    stored.wakePhrase,
+    sendMessage,
+    startListen,
+    pushWarning,
+  ]);
 
   // Speak a line via ElevenLabs when selected and configured, falling back to device TTS.
   // Used by the greeting + anywhere we talk outside the sendMessage flow.

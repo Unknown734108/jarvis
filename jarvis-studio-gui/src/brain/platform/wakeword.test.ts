@@ -251,17 +251,48 @@ describe("the one-clip command", () => {
     expect(onCommand).not.toHaveBeenCalled();
   });
 
-  it("never sends a clip with nothing said after the wake to the recogniser", async () => {
-    const { onWake, onCommand, transcribe } = listen("Hey Astra.");
-    await run(onWake, { wav: WAV, speech: false });
+  it("signals onBareWake('quiet') instead of silently dropping a wake with no trailing command speech", async () => {
+    const onCommand = vi.fn();
+    const onBareWake = vi.fn();
+    const transcribe = vi.fn(async () => "Hey Astra.");
+    const l = new WakeWordListener({ isBusy: () => false, onCommand, onBareWake, transcribe });
+    (l as unknown as { on: boolean }).on = true;
+    await run((l as unknown as { onWake: OnWake }).onWake.bind(l), { wav: WAV, speech: false });
     expect(transcribe).not.toHaveBeenCalled();
     expect(onCommand).not.toHaveBeenCalled();
+    expect(onBareWake).toHaveBeenCalledWith("quiet");
   });
 
-  it("drops a wake followed only by a silence hallucination", async () => {
-    const { onWake, onCommand } = listen("Hey Astra. Thank you.");
-    await run(onWake, { wav: WAV, speech: true });
+  it("signals onBareWake('bare') when user says only 'Hey Astra' or followed by silence hallucination", async () => {
+    const onCommand = vi.fn();
+    const onBareWake = vi.fn();
+    const transcribe = vi.fn(async () => "Hey Astra. Thank you.");
+    const l = new WakeWordListener({ isBusy: () => false, onCommand, onBareWake, transcribe });
+    (l as unknown as { on: boolean }).on = true;
+    await run((l as unknown as { onWake: OnWake }).onWake.bind(l), { wav: WAV, speech: true });
     expect(onCommand).not.toHaveBeenCalled();
+    expect(onBareWake).toHaveBeenCalledWith("bare");
+  });
+
+  it("signals onBareWake('no_stt') for Gemini-only setups without cloud STT keys", async () => {
+    const onCommand = vi.fn();
+    const onBareWake = vi.fn();
+    const l = new WakeWordListener({ isBusy: () => false, onCommand, onBareWake });
+    (l as unknown as { on: boolean }).on = true;
+    await run((l as unknown as { onWake: OnWake }).onWake.bind(l), { wav: WAV, speech: true });
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(onBareWake).toHaveBeenCalledWith("no_stt");
+  });
+
+  it("reports a rejected wake transcript via onRejectedWake instead of failing silently", async () => {
+    const onCommand = vi.fn();
+    const onRejectedWake = vi.fn();
+    const transcribe = vi.fn(async () => "what are you cooking tonight");
+    const l = new WakeWordListener({ isBusy: () => false, onCommand, onRejectedWake, transcribe });
+    (l as unknown as { on: boolean }).on = true;
+    await run((l as unknown as { onWake: OnWake }).onWake.bind(l), { wav: WAV, speech: true });
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(onRejectedWake).toHaveBeenCalledWith("what are you cooking tonight");
   });
 
   it("reports a failed transcription instead of acting on a guess", async () => {
@@ -294,6 +325,50 @@ describe("the one-clip command", () => {
   });
 });
 
+describe("Indian-English and Whisper Hey Astra variations", () => {
+  it("accepts common Indian-English / Whisper variants with a greeting", () => {
+    for (const t of [
+      "Hey Astra",
+      "Hey, Ashtra!",
+      "Hey Asta what time is it",
+      "Okay Astro open YouTube",
+      "Hi Extra play music",
+      "Hey Ostra, remind me",
+      "Hay Ashtra.",
+      "Kay Astra",
+      "A. Astra",
+    ]) {
+      expect(heardWakePhrase(t, "astra"), t).toBe(true);
+    }
+  });
+
+  it("rejects unrelated speech and bare words without a greeting", () => {
+    for (const t of [
+      "MADE BY ASTRO",
+      "made by astro",
+      "I need extra milk",
+      "extra cheese please",
+      "my Astra app is open",
+      "Astra is cool",
+      "astrology today",
+      "extraordinary news",
+      "pasta is ready",
+      "hey pasta",
+      "hey astronaut",
+      "hey master",
+      "hey there",
+    ]) {
+      expect(heardWakePhrase(t, "astra"), t).toBe(false);
+    }
+  });
+
+  it("strips matched variant and preserves the trailing command", () => {
+    expect(commandAfterWake("Hey Ashtra, open YouTube", "astra")).toBe("open YouTube");
+    expect(commandAfterWake("Hey Extra what's the score?", "astra")).toBe("what's the score?");
+    expect(commandAfterWake("Okay Astro.", "astra")).toBe("");
+  });
+});
+
 describe("polling", () => {
   it("keeps one poll in flight, so the reply carrying the wake audio can't be overtaken", async () => {
     // Live 2026-09-27: two polls 114 ms apart; the second, tiny reply beat the ~130 KB one
@@ -312,6 +387,65 @@ describe("polling", () => {
     answer({ seq: 5, listening: true, preRoll: "UklGRg==" });
     await first;
     expect(onWake).toHaveBeenCalledWith({ wav: "UklGRg==", speech: true });
+  });
+
+  it("reports native inference error via onFatal and health snapshot instead of faking listening", async () => {
+    const onFatal = vi.fn();
+    const onHealth = vi.fn();
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand: vi.fn(),
+      onFatal,
+      onHealth,
+    });
+    (l as unknown as { on: boolean }).on = true;
+    invokeMock.mockResolvedValue({
+      seq: 0,
+      listening: false,
+      running: false,
+      state: "error",
+      model: "hey_astra.onnx",
+      audioSource: "VOICE_RECOGNITION",
+      error: "Wake-word engine stopped after 12 consecutive inference errors: bad tensor",
+      chunks: 12,
+      lastScore: -1,
+      peakScore: -1,
+      lastRms: 0.03,
+      inferenceErrors: 12,
+      micMuted: false,
+    });
+    await pollOf(l)();
+    expect(onFatal).toHaveBeenCalledWith(expect.stringMatching(/12 consecutive inference errors/));
+    expect(onHealth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        state: "error",
+        listening: false,
+        model: "hey_astra.onnx",
+        audioSource: "VOICE_RECOGNITION",
+        inferenceErrors: 12,
+      }),
+    );
+  });
+
+  it("does not spam restarts when service is running but temporarily degraded", async () => {
+    const onError = vi.fn();
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand: vi.fn(),
+      onError,
+    });
+    (l as unknown as { on: boolean }).on = true;
+    invokeMock.mockResolvedValue({
+      seq: 0,
+      listening: false,
+      running: true,
+      state: "degraded",
+      micMuted: true,
+      error: "Microphone is delivering silence",
+    });
+    await pollOf(l)();
+    expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|start_wake_word");
+    expect(onError).toHaveBeenCalledWith("Microphone is delivering silence");
   });
 
   it("gives up on a poll the bridge never answered", async () => {

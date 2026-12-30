@@ -45,6 +45,8 @@
          "microphone" foregroundServiceType, or startForeground() throws. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -74,11 +76,13 @@
         tools:ignore="ProtectedPermissions" />
 
     <application>
-        <!-- Phase 5 Internet-Only AI Voice Call Service (CallStyle notification, no Blip). -->
+        <!-- Phase 5 Internet-Only AI Voice Call Service (CallStyle notification, no Blip).
+             Uses phoneCall while ringing; upgrades to microphone ONLY after the user answers
+             and RECORD_AUDIO is granted (Android 14–16 compliant). -->
         <service
             android:name="com.jarvis.phone.InternetCallService"
             android:exported="false"
-            android:foregroundServiceType="microphone"
+            android:foregroundServiceType="phoneCall|microphone"
             android:stopWithTask="false" />
         <service
             android:name="com.jarvis.phone.GestureCameraService"

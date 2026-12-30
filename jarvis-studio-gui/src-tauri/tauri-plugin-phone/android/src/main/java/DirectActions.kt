@@ -51,10 +51,35 @@ import org.json.JSONArray
  * isMusicActive, the SMS sent-broadcast, WhatsApp's emptied box), never what was asked
  * for. Anything blocking is called from PhonePlugin's IO scope, not the main thread.
  */
+internal object MediaRouting {
+    const val SPOTIFY = "com.spotify.music"
+    const val YT_MUSIC = "com.google.android.apps.youtube.music"
+    const val YOUTUBE = "com.google.android.youtube"
+
+    data class Target(val pkg: String, val label: String, val isVideo: Boolean)
+
+    fun resolve(app: String, isInstalled: (String) -> Boolean): Target {
+        val wanted = app.trim().lowercase(Locale.ROOT)
+        return when {
+            wanted.contains("spotify") -> Target(SPOTIFY, "Spotify", false)
+            wanted.contains("youtube_music") || wanted.contains("youtube music") ||
+                wanted.contains("yt music") || wanted.contains("ytmusic") ->
+                Target(YT_MUSIC, "YouTube Music", false)
+            wanted == "youtube" || wanted == "yt" || wanted.contains("youtube") ->
+                Target(YOUTUBE, "YouTube", true)
+            else -> {
+                val musicPkg = listOf(SPOTIFY, YT_MUSIC).firstOrNull { isInstalled(it) } ?: SPOTIFY
+                Target(musicPkg, if (musicPkg == SPOTIFY) "Spotify" else "YouTube Music", false)
+            }
+        }
+    }
+}
+
 internal object DirectActions {
 
-    private const val SPOTIFY = "com.spotify.music"
-    private const val YT_MUSIC = "com.google.android.apps.youtube.music"
+    private const val SPOTIFY = MediaRouting.SPOTIFY
+    private const val YT_MUSIC = MediaRouting.YT_MUSIC
+    private const val YOUTUBE = MediaRouting.YOUTUBE
     private const val MAPS = "com.google.android.apps.maps"
     private val WHATSAPP = listOf("com.whatsapp", "com.whatsapp.w4b")
 
@@ -432,15 +457,35 @@ internal object DirectActions {
     private fun play(ctx: Context, query: String, app: String): JSObject {
         val q = query.trim()
         if (q.isEmpty()) return res(false, "What should I play?")
-        val wanted = app.trim().lowercase(Locale.ROOT)
-        val pkg = when {
-            wanted.contains("spotify") -> SPOTIFY
-            wanted.contains("youtube") -> YT_MUSIC
-            else -> listOf(SPOTIFY, YT_MUSIC).firstOrNull { installed(ctx, it) } ?: SPOTIFY
-        }
-        val name = if (pkg == SPOTIFY) "Spotify" else "YouTube Music"
+        val target = MediaRouting.resolve(app) { installed(ctx, it) }
+        val pkg = target.pkg
+        val name = target.label
         if (!installed(ctx, pkg)) return res(false, "$name isn't installed.", "unsupported")
         if (suspended(ctx, pkg)) return pausedApp(name)
+
+        // Regular YouTube video search/open: distinct from YouTube Music audio playback.
+        // Never falsely claim a video started playing when only search results opened.
+        if (target.isVideo) {
+            val searchIntent = Intent(Intent.ACTION_SEARCH)
+                .setPackage(pkg)
+                .putExtra(SearchManager.QUERY, q)
+            val webFallback = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(q)}"),
+            ).setPackage(pkg)
+            val opened = (searchIntent.resolveActivity(ctx.packageManager) != null && open(ctx, searchIntent)) ||
+                (webFallback.resolveActivity(ctx.packageManager) != null && open(ctx, webFallback))
+            return if (opened) {
+                res(
+                    true,
+                    "Opened YouTube search for \"$q\". Tap a video to play (or use phone_task to open a result).",
+                    "search_opened",
+                )
+            } else {
+                res(false, "Couldn't open YouTube search for \"$q\".", "open_failed")
+            }
+        }
+
         val am = audio(ctx)
         // Something already playing would read as success below, so pause it first.
         if (am.isMusicActive) {

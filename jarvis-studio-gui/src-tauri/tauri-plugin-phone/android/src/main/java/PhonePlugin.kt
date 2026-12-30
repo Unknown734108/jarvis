@@ -760,8 +760,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             trigger("wake-detected", JSObject())
         }
 
-        if (WakeWordService.isListening) {
-            invoke.resolve(result(true, "already listening for Hey Astra"))
+        if (WakeWordService.isRunning) {
+            val snap = WakeWordService.healthSnapshot()
+            invoke.resolve(result(snap.isHealthy, if (snap.isHealthy) "already listening for Hey Astra" else snap.error.ifBlank { "wake word starting (${snap.state})" }))
             return
         }
 
@@ -813,16 +814,29 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Reliable, poll-based delivery of wake detections + engine liveness. The JS wake
-     *  listener polls this ~3×/s instead of relying on the Tauri event/Channel bridge,
+     *  listener polls this ~7×/s instead of relying on the Tauri event/Channel bridge,
      *  which drops callbacks on this device during the WebView's startup reloads (so
      *  `trigger("wake-detected")` never reached the live page). `seq` is a monotonic
-     *  detection counter; `listening` lets JS restart the engine if it ever dies. */
+     *  detection counter; `listening` + health fields report truthful engine status. */
     @Command
     fun pollWakeWord(invoke: Invoke) {
         val res = JSObject()
         val seq = WakeWordService.wakeSeq.get()
+        val snap = WakeWordService.healthSnapshot()
         res.put("seq", seq)
         res.put("listening", WakeWordService.isListening)
+        res.put("running", WakeWordService.isRunning)
+        res.put("state", snap.state)
+        res.put("model", snap.model)
+        res.put("audioSource", snap.audioSource)
+        res.put("error", snap.error)
+        res.put("chunks", snap.chunks)
+        res.put("lastScore", snap.lastScore.toDouble())
+        res.put("peakScore", snap.peakScore.toDouble())
+        res.put("lastDetectionScore", snap.lastDetectionScore.toDouble())
+        res.put("lastRms", snap.lastRms.toDouble())
+        res.put("inferenceErrors", snap.totalInferenceErrors)
+        res.put("micMuted", snap.micMuted)
         // Once the command after the wake has ended, a poll also carries the clip (wake +
         // command, up to ~13 s / ~550 KB, sent once) for wakeword.ts to transcribe.
         WakeWordService.takePreRoll(seq)?.let {
@@ -1962,7 +1976,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(SystemSettingsArgs::class.java)
         val target = args.target.trim().lowercase()
         val action = when {
-            target == "app_permissions" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            target == "app_permissions" || target == "app_battery" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             target == "background" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
             target == "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
             target.contains("wifi") -> Settings.ACTION_WIFI_SETTINGS
@@ -1975,7 +1989,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
         try {
             val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            if (target == "app_permissions") intent.data = Uri.parse("package:${activity.packageName}")
+            if (target == "app_permissions" || target == "app_battery") intent.data = Uri.parse("package:${activity.packageName}")
             if (target == "notifications") intent.putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
             activity.startActivity(intent)
             invoke.resolve(result(true, "Opened ${target.ifEmpty { "system" }} settings."))

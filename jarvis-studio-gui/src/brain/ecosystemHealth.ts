@@ -30,7 +30,7 @@ export function ecosystemHealth(
       label: "This phone",
       status: native?.ok ? "ready" : "unknown",
       detail: native?.ok
-        ? `JARVIS ${native.appVersion} · Android API ${native.sdk}`
+        ? `ASTRA ${native.appVersion} · Android API ${native.sdk}${native.manufacturer ? ` · ${native.manufacturer}` : ""}`
         : "Native health has not responded.",
       repair: "refresh",
     },
@@ -41,7 +41,7 @@ export function ecosystemHealth(
       status: pcState === "online" ? "ready" : "attention",
       detail:
         pcState === "online"
-          ? `Authenticated connection${pcVersion ? ` · JARVIS ${pcVersion}` : " · version not advertised"}`
+          ? `Authenticated connection${pcVersion ? ` · ASTRA ${pcVersion}` : " · version not advertised"}`
           : "PC is unavailable or needs pairing. Accepted PC work stays owned by the PC.",
       repair: "pair",
     },
@@ -95,6 +95,43 @@ export function ecosystemHealth(
       repair,
     });
   }
+  const hasStt = sys.has_groq_key === true || sys.has_vertex_sa === true;
+  const wakeState = native?.wakeState || (native?.wakeListening ? "listening" : "stopped");
+  const wakeDetailParts: string[] = [];
+  if (!native?.ok) {
+    wakeDetailParts.push("Native wake-word status has not responded.");
+  } else if (wakeState === "error") {
+    wakeDetailParts.push(native.wakeError || "Wake-word engine stopped due to an error.");
+  } else if (wakeState === "degraded") {
+    wakeDetailParts.push(native.wakeError || "Wake-word engine is degraded.");
+  } else if (native.wakeListening) {
+    wakeDetailParts.push(
+      `Local detector active (${native.wakeModel || "hey_astra.onnx"} · ${native.wakeAudioSource || "MIC"}).`,
+    );
+    if (!hasStt) {
+      wakeDetailParts.push("Speech recognition needs a Groq API key (or Vertex SA).");
+    }
+  } else {
+    wakeDetailParts.push(
+      sys.wake_word === false ? "Wake word is turned off in Voice settings." : "Local wake-word service is stopped.",
+    );
+  }
+  rows.push({
+    id: "wakeword",
+    category: "background",
+    label: "Wake word engine",
+    status: !native?.ok
+      ? "unknown"
+      : native.wakeListening && hasStt
+        ? "ready"
+        : wakeState === "error" || wakeState === "degraded" || (native.wakeListening && !hasStt)
+          ? "attention"
+          : sys.wake_word === false
+            ? "unavailable"
+            : "attention",
+    detail: wakeDetailParts.join(" "),
+    repair: !hasStt && native?.wakeListening ? "keys" : native?.permissions?.microphone === false ? "app_permissions" : "refresh",
+  });
   const configured = [
     "vertex_sa",
     "gemini_key",
@@ -121,6 +158,7 @@ export function ecosystemHealth(
     detail:
       "Portable Google authorization is planned after the foundation gate. Android calendar permission is separate.",
   });
+  const isSamsung = /samsung/i.test(native?.manufacturer || "");
   rows.push({
     id: "background",
     category: "background",
@@ -131,8 +169,14 @@ export function ecosystemHealth(
         ? "attention"
         : "ready",
     detail:
-      "The native phone operator can continue independently. Android may delay background work; portable research and document jobs are not available yet.",
-    repair: "background",
+      !native?.ok
+        ? "Native background status has not responded."
+        : native.backgroundRestricted || !native.batteryExempt
+          ? isSamsung
+            ? "Samsung One UI may stop wake-word listening in the background. Open App info → Battery → select Unrestricted, and remove ASTRA from Deep sleeping apps."
+            : "Battery optimization is restricting ASTRA. Set battery usage to Unrestricted for reliable background wake-word listening."
+          : "Battery optimization is exempt; Android may still stop services after force-stop or system memory pressure.",
+    repair: isSamsung ? "app_battery" : "background",
   });
   return rows;
 }
