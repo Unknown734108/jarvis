@@ -7,6 +7,7 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
@@ -339,10 +340,11 @@ internal object Phase3Bridge {
         }
     }
 
-    /** Run unbundled Google Play Services ML Kit Text Recognition on a JPEG/PNG base64 image or cached single-shot frame. */
+    /** Run unbundled Google Play Services ML Kit Text Recognition (Latin or Devanagari). */
     fun recognizeTextOffline(
         base64Input: String,
         useLastCapture: Boolean,
+        script: String = "latin",
         onDone: (JSObject) -> Unit,
     ) {
         val bytes = try {
@@ -372,7 +374,13 @@ internal object Phase3Bridge {
             return
         }
         if (useLastCapture) ScreenCaptureService.clearLastCapture()
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val isDevanagari = script.trim().equals("devanagari", ignoreCase = true)
+        val recognizer = if (isDevanagari) {
+            TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        } else {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }
+        val engineId = if (isDevanagari) "mlkit_play_services_devanagari" else "mlkit_play_services_latin"
         val image = InputImage.fromBitmap(bmp, 0)
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
@@ -381,9 +389,10 @@ internal object Phase3Bridge {
                 recognizer.close()
                 onDone(JSObject().apply {
                     put("ok", true)
-                    put("engine", "mlkit_play_services_latin")
+                    put("engine", engineId)
+                    put("script", if (isDevanagari) "devanagari" else "latin")
                     put("text", redacted)
-                    put("summary", if (redacted.isBlank()) "No readable text found." else "Extracted ${redacted.length} character(s) on-device.")
+                    put("summary", if (redacted.isBlank()) "No readable text found." else "Extracted ${redacted.length} character(s) on-device ($engineId).")
                 })
             }
             .addOnFailureListener { err ->
@@ -392,9 +401,10 @@ internal object Phase3Bridge {
                 onDone(JSObject().apply {
                     put("ok", false)
                     put("code", "ocr_unavailable")
+                    put("engine", engineId)
                     put(
                         "summary",
-                        "ML Kit OCR failed (model may still be downloading via Google Play Services): ${err.message ?: "unknown error"}",
+                        "ML Kit $engineId failed (model may still be downloading via Google Play Services): ${err.message ?: "unknown error"}",
                     )
                 })
             }

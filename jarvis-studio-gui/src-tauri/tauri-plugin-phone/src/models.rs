@@ -919,5 +919,8 @@ pub struct RecognizeTextOfflineRequest {
     pub base64: String,
     #[serde(default, rename = "useLastCapture")]
     pub use_last_capture: bool,
+    /// latin | devanagari
+    #[serde(default)]
+    pub script: String,
 }
 

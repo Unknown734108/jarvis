@@ -81,6 +81,14 @@ describe("Phase 3 native-to-JS IPC bridges", () => {
     expect(mockInvoke).toHaveBeenCalledWith("plugin:phone|recognize_text_offline", {
       base64: "",
       useLastCapture: true,
+      script: "latin",
+    });
+
+    await offlineOcrBridge.recognize({ base64: "abc", script: "devanagari" });
+    expect(mockInvoke).toHaveBeenCalledWith("plugin:phone|recognize_text_offline", {
+      base64: "abc",
+      useLastCapture: false,
+      script: "devanagari",
     });
   });
 

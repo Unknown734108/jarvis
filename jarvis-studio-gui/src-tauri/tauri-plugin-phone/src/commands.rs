@@ -172,4 +172,4 @@ phone_command!(event_log_action(action: String, id: String, category: String, ti
 phone_command!(reminder_alarms_sync(action: String, id: String, label: String, trigger_at_ms: i64, recurring_daily: bool) -> serde_json::Value, ReminderAlarmsRequest);
 phone_command!(companion_mood() -> serde_json::Value);
 phone_command!(screen_safe_text() -> serde_json::Value);
-phone_command!(recognize_text_offline(base64: String, use_last_capture: bool) -> serde_json::Value, RecognizeTextOfflineRequest);
+phone_command!(recognize_text_offline(base64: String, use_last_capture: bool, script: String) -> serde_json::Value, RecognizeTextOfflineRequest);

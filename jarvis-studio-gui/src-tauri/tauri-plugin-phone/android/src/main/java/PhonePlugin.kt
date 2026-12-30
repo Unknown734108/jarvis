@@ -2639,7 +2639,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun recognizeTextOffline(invoke: Invoke) {
         val args = invoke.parseArgs(RecognizeTextOfflineArgs::class.java)
-        Phase3Bridge.recognizeTextOffline(args.base64, args.useLastCapture) { res ->
+        Phase3Bridge.recognizeTextOffline(args.base64, args.useLastCapture, args.script) { res ->
             invoke.resolve(res)
         }
     }
@@ -2681,4 +2681,5 @@ internal class ReminderAlarmsArgs {
 internal class RecognizeTextOfflineArgs {
     var base64: String = ""
     var useLastCapture: Boolean = false
+    var script: String = "latin"
 }

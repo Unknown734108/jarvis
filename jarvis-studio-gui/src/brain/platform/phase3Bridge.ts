@@ -183,9 +183,10 @@ export const screenPrivacyBridge = {
 };
 
 export const offlineOcrBridge = {
-  recognize: (opts: { base64?: string; useLastCapture?: boolean }) =>
+  recognize: (opts: { base64?: string; useLastCapture?: boolean; script?: "latin" | "devanagari" }) =>
     callNative<NativeOcrReply>("recognize_text_offline", {
       base64: opts.base64 ?? "",
       useLastCapture: Boolean(opts.useLastCapture),
+      script: opts.script ?? "latin",
     }),
 };

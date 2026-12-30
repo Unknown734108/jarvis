@@ -32,6 +32,7 @@ import BackupPanel from "./settings/BackupPanel";
 import MissionsPanel from "./settings/MissionsPanel";
 import EventLogPanel from "./settings/EventLogPanel";
 import ProactivePanel from "./settings/ProactivePanel";
+import CameraVqaPanel from "./settings/CameraVqaPanel";
 import { DEFAULT_PERSONALITY } from "../brain/personality";
 import { sharedUsageTracker } from "../brain/usageTracker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -1863,6 +1864,16 @@ export default function Settings({
         body: diagnosticsPage,
       },
       {
+        id: "camera_vqa",
+        title: "Camera & Visual OCR",
+        icon: "camera",
+        desc: "On-demand camera capture, Latin/Devanagari offline OCR, and safe screen reading.",
+        words: "camera ocr vision devanagari hindi screenshot mediaprojection a11y visual",
+        value: "On-demand",
+        tone: "on",
+        body: <CameraVqaPanel />,
+      },
+      {
         id: "about",
         title: "About ASTRA",
         icon: "info",
@@ -1890,7 +1901,7 @@ export default function Settings({
     ["Intelligence & Voice", ["models", "routing", "voice", "voice_identity", "personality", "keys"]],
     [
       "Memory, Automation & Calling",
-      ["skills", "missions", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
+      ["skills", "missions", "camera_vqa", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
     ],
     ["System, Privacy & Backup", ["interface", "privacy", "proactive", "event_log", "backup", "usage", "audit", "diagnostics", "about"]],
   ]
