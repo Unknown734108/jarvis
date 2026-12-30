@@ -7,7 +7,7 @@
  *   attention > listening > processing > speaking > thinking > tapped > emotion > sleeping > idle
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { resolveBlipState } from "./blipState";
+import { describeBlipState, resolveBlipState } from "./blipState";
 import "./AstraBlip.css";
 
 function Expression({ state }) {
@@ -499,7 +499,8 @@ export default function AstraBlip({
 
   const style = { "--blip-size": `${size}px` };
   const classes = `astra-blip astra-blip--${visualState} ${className}`.trim();
-  const ariaLabel = label || `ASTRA Blip (${visualState})`;
+  const stateDesc = describeBlipState(visualState);
+  const ariaLabel = label || `ASTRA Blip (${visualState}): ${stateDesc}`;
 
   if (!interactive || !onClick) {
     return (
@@ -508,6 +509,7 @@ export default function AstraBlip({
         style={style}
         role="img"
         aria-label={ariaLabel}
+        title={stateDesc}
         data-blip-state={visualState}
       >
         {svg}

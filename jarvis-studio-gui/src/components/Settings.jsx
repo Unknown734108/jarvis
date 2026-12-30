@@ -29,6 +29,9 @@ import AuditLogPanel from "./settings/AuditLogPanel";
 import VoiceIdentityPanel from "./settings/VoiceIdentityPanel";
 import PrivacyHubPanel from "./settings/PrivacyHubPanel";
 import BackupPanel from "./settings/BackupPanel";
+import MissionsPanel from "./settings/MissionsPanel";
+import EventLogPanel from "./settings/EventLogPanel";
+import ProactivePanel from "./settings/ProactivePanel";
 import { DEFAULT_PERSONALITY } from "../brain/personality";
 import { sharedUsageTracker } from "../brain/usageTracker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -1810,6 +1813,36 @@ export default function Settings({
         body: <BackupPanel />,
       },
       {
+        id: "missions",
+        title: "Autonomous Missions",
+        icon: "activity",
+        desc: "Read-only-by-default goal plans with step & token budgets.",
+        words: "missions autonomy plan goal budget pause cancel",
+        value: "Read-only",
+        tone: "on",
+        body: <MissionsPanel />,
+      },
+      {
+        id: "event_log",
+        title: "What Did I Miss?",
+        icon: "history",
+        desc: "Searchable redacted timeline of tasks, approvals, reminders & alerts.",
+        words: "events timeline history missed notifications log",
+        value: "",
+        tone: null,
+        body: <EventLogPanel />,
+      },
+      {
+        id: "proactive",
+        title: "Proactive & Quiet Hours",
+        icon: "bell",
+        desc: "Quiet hours, relevance threshold, cooldowns & muted topics.",
+        words: "proactive quiet hours nudges cooldown notifications",
+        value: "",
+        tone: null,
+        body: <ProactivePanel />,
+      },
+      {
         id: "audit",
         title: "Action Audit Log",
         icon: "shield",
@@ -1857,9 +1890,9 @@ export default function Settings({
     ["Intelligence & Voice", ["models", "routing", "voice", "voice_identity", "personality", "keys"]],
     [
       "Memory, Automation & Calling",
-      ["skills", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
+      ["skills", "missions", "automation", "direct_connect", "gestures", "calendar", "location", "files", "linked"],
     ],
-    ["System, Privacy & Backup", ["interface", "privacy", "backup", "usage", "audit", "diagnostics", "about"]],
+    ["System, Privacy & Backup", ["interface", "privacy", "proactive", "event_log", "backup", "usage", "audit", "diagnostics", "about"]],
   ]
     .map(([label, ids]) => ({ label, items: ids.map((id) => byId[id]).filter(Boolean) }))
     .filter((g) => g.items.length);

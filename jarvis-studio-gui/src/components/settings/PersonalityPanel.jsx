@@ -16,6 +16,8 @@ export default function PersonalityPanel({ value, onChange }) {
     identity: value?.identity === "JARVIS" ? "JARVIS" : "ASTRA",
     mode: MODES.some((m) => m.id === value?.mode) ? value.mode : DEFAULT_PERSONALITY.mode,
     honorific: typeof value?.honorific === "string" ? value.honorific : "",
+    sarcasmLevel: typeof value?.sarcasmLevel === "number" ? value.sarcasmLevel : 25,
+    urgencyAware: value?.urgencyAware !== false,
   };
 
   const patch = (next) => onChange({ ...cfg, ...next });
@@ -41,6 +43,28 @@ export default function PersonalityPanel({ value, onChange }) {
             );
           })}
         </div>
+        <Field label={`Wit / sarcasm intensity (${cfg.sarcasmLevel}%)`} hint="Automatically forced to 0% in Professional mode or during urgent/error turns.">
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value={cfg.sarcasmLevel}
+            disabled={cfg.mode === "professional"}
+            onChange={(e) => patch({ sarcasmLevel: Number(e.target.value) })}
+            aria-label="Wit or sarcasm intensity"
+          />
+        </Field>
+        <Field label="Urgency-aware tone" hint="Drops humour immediately for safety warnings, failures, or urgent queries.">
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={cfg.urgencyAware}
+              onChange={(e) => patch({ urgencyAware: e.target.checked })}
+            />
+            <span className="sp-desc">Suppress humour on urgent or error turns</span>
+          </label>
+        </Field>
       </Group>
 
       <Group title="Identity">

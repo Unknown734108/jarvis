@@ -128,3 +128,23 @@ export function detectBlipEmotion(text: string | null | undefined): BlipEmotion 
 
   return null;
 }
+
+const BLIP_STATE_DESCRIPTIONS: Record<BlipState, string> = {
+  idle: "Standing by — ready when you speak or tap.",
+  listening: "Listening for your voice command.",
+  thinking: "Reasoning about your request.",
+  processing: "Executing an approved action or tool step.",
+  speaking: "Speaking a response aloud.",
+  attention: "Needs your attention — approval, alert, or safety check.",
+  tapped: "Hi! Tap to talk or inspect live status.",
+  sleeping: "Resting in low-power standby after inactivity.",
+  angry: "Flagged a safety refusal or urgent warning.",
+  laughing: "Reacting to a lighthearted moment.",
+  crying: "Expressing sympathy for a difficult moment.",
+};
+
+/** Honest human-readable explanation for each of the 11 Blip states. */
+export function describeBlipState(state: BlipState, detail?: string): string {
+  if (detail && detail.trim()) return detail.trim();
+  return BLIP_STATE_DESCRIPTIONS[state] ?? BLIP_STATE_DESCRIPTIONS.idle;
+}
