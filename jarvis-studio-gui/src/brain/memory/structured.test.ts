@@ -94,4 +94,80 @@ describe("StructuredMemoryStore", () => {
     expect(quirks[0].occurrenceCount).toBe(2);
     expect(quirks[0].workaround).toContain("Open Spotify first");
   });
+
+  it("never lets inferred claims overwrite confirmed facts and flags contradictions for resolution", () => {
+    const store = new StructuredMemoryStore(memKv());
+    const established = store.upsert({
+      category: "preference",
+      contextKey: "diet",
+      content: "User is vegetarian",
+      provenance: "confirmed",
+      source: "user",
+    });
+    expect(established?.provenance).toBe("confirmed");
+
+    // Incoming contradicting inferred claim must NOT overwrite content.
+    const afterConflict = store.upsert({
+      category: "preference",
+      contextKey: "diet",
+      content: "User eats meat on weekends",
+      provenance: "inferred",
+      source: "digest",
+    });
+    expect(afterConflict?.content).toBe("User is vegetarian");
+    expect(afterConflict?.contradiction?.candidateContent).toBe("User eats meat on weekends");
+    expect(store.pendingContradictions()).toHaveLength(1);
+
+    // Prompt context must flag conflict explicitly and separate provenance.
+    const ctx = store.promptContext("diet vegetarian");
+    expect(ctx).toContain("CONFIRMED");
+    expect(ctx).toContain("CONFLICT PENDING REVIEW");
+
+    // Resolving with "keep" preserves original and clears conflict.
+    expect(store.resolveContradiction(established!.id, "keep")).toBe(true);
+    expect(store.pendingContradictions()).toHaveLength(0);
+    expect(store.list("preference")[0].content).toBe("User is vegetarian");
+
+    // Flag again and resolve with "replace" -> preserves old value in history.
+    store.upsert({
+      category: "preference",
+      contextKey: "diet",
+      content: "User is vegan now",
+      provenance: "confirmed",
+      source: "user",
+    });
+    const flagged = store.list("preference")[0];
+    if (flagged.contradiction) {
+      expect(store.resolveContradiction(flagged.id, "replace")).toBe(true);
+    }
+    const updated = store.list("preference")[0];
+    expect(updated.content).toBe("User is vegan now");
+    expect(updated.history?.length).toBeGreaterThan(0);
+    expect(updated.history?.[updated.history.length - 1].content).toBe("User is vegetarian");
+  });
+
+  it("merges near-duplicates across different keys and supports explicit confirmation & project filtering", () => {
+    const store = new StructuredMemoryStore(memKv());
+    const inf = store.upsert({
+      category: "project",
+      contextKey: "astra_notes",
+      content: "My project ASTRA targets Galaxy A33 on Android 16",
+      provenance: "inferred",
+      project: "ASTRA",
+    });
+    const dup = store.upsert({
+      category: "project",
+      contextKey: "phone_target_other_key",
+      content: "Project ASTRA targets Galaxy A33 on Android 16",
+      provenance: "inferred",
+    });
+    expect(store.list("project")).toHaveLength(1);
+    expect(dup?.id).toBe(inf?.id);
+    expect(dup?.reinforcementCount).toBe(2);
+
+    expect(store.promptContext("ASTRA Galaxy")).toContain("INFERRED (unconfirmed)");
+    expect(store.confirm(inf!.id)).toBe(true);
+    expect(store.list({ project: "astra" })[0].provenance).toBe("confirmed");
+    expect(store.promptContext("ASTRA Galaxy")).toContain("CONFIRMED");
+  });
 });

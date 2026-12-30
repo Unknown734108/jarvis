@@ -1,0 +1,212 @@
+.sm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sm-summary {
+  padding: 8px 11px;
+  border-radius: var(--astra-r-sm, 12px);
+  border: 1px solid var(--astra-line-cyan, rgba(0, 229, 255, 0.28));
+  background: rgba(0, 229, 255, 0.06);
+  color: var(--astra-t2, #b4a9c4);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sm-summary strong {
+  color: var(--astra-cyan, #00e5ff);
+}
+
+.sm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sm-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--astra-r-pill, 9999px);
+  border: 1px solid var(--astra-line, rgba(255, 255, 255, 0.085));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--astra-t2, #b4a9c4);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sm-chip.is-on {
+  border-color: var(--astra-line-pink, rgba(255, 61, 165, 0.42));
+  background: rgba(255, 61, 165, 0.16);
+  color: var(--astra-t1, #f5f2fa);
+}
+
+.sm-chip--warn.is-on {
+  border-color: rgba(255, 182, 72, 0.5);
+  background: rgba(255, 182, 72, 0.16);
+  color: #ffd08a;
+}
+
+.sm-add {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: var(--astra-r-sm, 12px);
+  border: 1px solid var(--astra-line, rgba(255, 255, 255, 0.085));
+  background: var(--astra-surface-soft, rgba(255, 255, 255, 0.035));
+}
+
+.sm-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sm-select,
+.sm-input {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--astra-r-xs, 8px);
+  border: 1px solid var(--astra-line-strong, rgba(255, 255, 255, 0.14));
+  background: var(--astra-depth, #0a0614);
+  color: var(--astra-t1, #f5f2fa);
+  font-family: var(--body, "Inter", system-ui, sans-serif);
+  font-size: 12.5px;
+}
+
+.sm-input {
+  flex: 1 1 180px;
+}
+
+.sm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sm-card {
+  padding: 10px 11px;
+  border-radius: var(--astra-r-sm, 12px);
+  border: 1px solid var(--astra-line, rgba(255, 255, 255, 0.085));
+  background: var(--astra-surface, rgba(18, 13, 30, 0.74));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sm-card--conflict {
+  border-color: rgba(255, 182, 72, 0.45);
+}
+
+.sm-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sm-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: var(--astra-r-pill, 9999px);
+}
+
+.sm-badge--cat {
+  color: var(--astra-magenta, #ff77c8);
+  background: rgba(255, 61, 165, 0.14);
+}
+
+.sm-badge--confirmed {
+  color: var(--astra-ok, #3ddc97);
+  background: rgba(61, 220, 151, 0.12);
+}
+
+.sm-badge--instruction {
+  color: var(--astra-cyan, #00e5ff);
+  background: rgba(0, 229, 255, 0.14);
+}
+
+.sm-badge--inferred,
+.sm-badge--unverified {
+  color: #ffd08a;
+  background: rgba(255, 182, 72, 0.14);
+}
+
+.sm-badge--proj {
+  color: var(--astra-t2, #b4a9c4);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.sm-content {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--astra-t1, #f5f2fa);
+  overflow-wrap: anywhere;
+}
+
+.sm-meta {
+  font-size: 11px;
+  color: var(--astra-t3, #8c809e);
+}
+
+.sm-conflict {
+  padding: 8px 9px;
+  border-radius: var(--astra-r-xs, 8px);
+  border: 1px solid rgba(255, 182, 72, 0.36);
+  background: rgba(255, 182, 72, 0.08);
+  font-size: 12px;
+  color: #ffe2b3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sm-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--astra-r-pill, 9999px);
+  border: 1px solid var(--astra-line-strong, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--astra-t1, #f5f2fa);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sm-btn--primary {
+  border-color: var(--astra-line-pink, rgba(255, 61, 165, 0.4));
+  background: rgba(255, 61, 165, 0.18);
+}
+
+.sm-btn--ok {
+  border-color: rgba(61, 220, 151, 0.4);
+  background: rgba(61, 220, 151, 0.14);
+  color: var(--astra-ok, #3ddc97);
+}
+
+.sm-btn--danger.is-armed {
+  border-color: rgba(255, 77, 109, 0.55);
+  background: rgba(255, 77, 109, 0.22);
+  color: #ff9eb0;
+}
+
+.sm-empty {
+  margin: 8px 0;
+  font-size: 12.5px;
+  color: var(--astra-t3, #8c809e);
+}

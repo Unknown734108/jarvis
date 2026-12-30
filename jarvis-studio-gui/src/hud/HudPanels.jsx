@@ -14,6 +14,8 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import ChatToolActivity from "../components/ChatToolActivity";
+import StructuredMemoryTab from "../components/StructuredMemoryTab";
+import { sharedStructuredMemory } from "../brain/memory/structured";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -448,6 +450,13 @@ const MEM_KINDS = [
     note: "ASTRA reads these before every reply.",
   },
   {
+    key: "knowledge",
+    kind: "knowledge",
+    label: "Knowledge",
+    color: "#00e5ff",
+    note: "Structured preferences, projects, decisions, instructions, provenance, and conflict checks.",
+  },
+  {
     key: "playbooks",
     kind: "playbook",
     label: "Playbooks",
@@ -470,7 +479,13 @@ const PLAYBOOK_STATUS = {
 };
 
 const memTitle = (key, x) =>
-  key === "facts" ? x.text : key === "conversations" ? x.title : x.name;
+  key === "facts"
+    ? x.text
+    : key === "knowledge"
+      ? x.content
+      : key === "conversations"
+        ? x.title
+        : x.name;
 
 function memDate(ts) {
   if (!ts) return "";
@@ -499,10 +514,14 @@ export function MemoryOverlay({
   const [armed, setArmed] = useState(null); // id awaiting its confirming second tap
   const [focus, setFocus] = useState(null); // id picked on the timeline
   const [query, setQuery] = useState("");
+  const [knowledgeTick, setKnowledgeTick] = useState(0);
+  useEffect(() => sharedStructuredMemory.subscribe(() => setKnowledgeTick((n) => n + 1)), []);
   const mainRef = useRef(null);
   const m = memory || {};
+  void knowledgeTick;
   const lists = {
     facts: [...(m.facts || [])].reverse(),
+    knowledge: open ? sharedStructuredMemory.list() : [],
     playbooks: m.playbooks || [],
     conversations: m.conversations || [],
   };
@@ -707,8 +726,16 @@ export function MemoryOverlay({
               </div>
             )}
 
-            {!memory && <p className="memx-empty">Reading memory…</p>}
-            {memory && q && list.length === 0 && (
+            {tab === "knowledge" && (
+              <StructuredMemoryTab
+                store={sharedStructuredMemory}
+                query={query}
+                plainFactsCount={(m.facts || []).length}
+              />
+            )}
+
+            {tab !== "knowledge" && !memory && <p className="memx-empty">Reading memory…</p>}
+            {tab !== "knowledge" && memory && q && list.length === 0 && (
               <p className="memx-empty">
                 Nothing in {cur.label.toLowerCase()} matches “{query}”.
                 {MEM_KINDS.filter((k) => k.key !== tab && hits[k.key]).map((k) => (
@@ -723,7 +750,7 @@ export function MemoryOverlay({
                 ))}
               </p>
             )}
-            {memory && !q && list.length === 0 && (
+            {tab !== "knowledge" && memory && !q && list.length === 0 && (
               <p className="memx-empty">
                 {
                   {
