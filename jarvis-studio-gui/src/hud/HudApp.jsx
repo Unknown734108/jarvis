@@ -42,6 +42,9 @@ import {
 } from "./HudPanels";
 import { agentById } from "../brain/agents";
 import { stripMarkdownForSpeech } from "../brain/formatting";
+import "../brain/eventMirror";
+import { runProactiveTick } from "../brain/proactiveScheduler";
+import { companionMoodBridge } from "../brain/platform/phase3Bridge";
 
 const STATUS_TEXT = {
   idle: [
@@ -360,6 +363,7 @@ export function JarvisHUD({
   const replyExtras = lastReply?.actions?.length || 0;
   const lastReplyKey = lastReply && !lastReply.streaming ? lastReply.id || `${lastReplyAt}:${replyText.slice(0, 24)}` : null;
   const [blipEmotion, setBlipEmotion] = useState(null);
+  const [nativeMood, setNativeMood] = useState(null);
   const seenReplyRef = useRef(null);
   useEffect(() => {
     if (!lastReplyKey || seenReplyRef.current === lastReplyKey) return;
@@ -373,6 +377,38 @@ export function JarvisHUD({
       clearTimeout(hide);
     };
   }, [lastReplyKey, replyText]);
+
+  // Track H: gentle foreground proactive tick (suppressed during Privacy Mode, quiet hours, or active turn).
+  useEffect(() => {
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (shownStatus !== "idle") return;
+      runProactiveTick({ stopped: false });
+    };
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, [shownStatus]);
+
+  // Track I: debounced mobile companion mood poll; never overrides active local voice/work states.
+  useEffect(() => {
+    if (!IS_MOBILE) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (shownStatus !== "idle") return;
+      const res = await companionMoodBridge.get();
+      if (cancelled || !res?.ok) return;
+      const mapped = res.blipState;
+      setNativeMood(mapped && mapped !== "idle" && mapped !== "sleeping" ? mapped : null);
+    };
+    const first = setTimeout(poll, 1500);
+    const id = setInterval(poll, 15_000);
+    return () => {
+      cancelled = true;
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [shownStatus]);
   const openNav = {
     chat: [chatOpen, () => setChatOpen(true)],
     memory: [memoryOpen, () => setMemoryOpen(true)],
@@ -455,8 +491,16 @@ export function JarvisHUD({
             <HeroClock />
             {useBlip ? (
               <AstraBlip
-                status={shownStatus}
-                attention={unread && shownStatus === "idle"}
+                status={
+                  shownStatus !== "idle"
+                    ? shownStatus
+                    : nativeMood === "processing"
+                      ? "working"
+                      : nativeMood === "thinking" || nativeMood === "listening"
+                        ? nativeMood
+                        : "idle"
+                }
+                attention={(unread || nativeMood === "attention") && shownStatus === "idle"}
                 emotion={blipEmotion}
                 size={50}
                 onClick={busy ? onStop : onListen}

@@ -15,6 +15,7 @@ import {
   MODES,
 } from "./engine";
 import { clampIndex, documentId, loadBookmarks, poseId, safeStorage } from "./storage";
+import { isPrivacyModeActive } from "../brain/safety";
 
 const policyKey = (config) =>
   JSON.stringify([
@@ -573,7 +574,7 @@ export function useGestureModes({
             consume(
               engine.current.feed(snapshot.frame, {
                 visible,
-                blocked: context.current.blocked,
+                blocked: context.current.blocked || isPrivacyModeActive(),
                 now: Date.now(),
               }),
               Boolean(c),
@@ -813,8 +814,10 @@ export function useGestureModes({
     start: () => control(true),
     stop: () => control(false),
     armControl: host.armControl,
-    act: (action) =>
-      window.dispatchEvent(new CustomEvent("jarvis:gesture-manual", { detail: { action } })),
+    act: (action) => {
+      if (isPrivacyModeActive()) return;
+      window.dispatchEvent(new CustomEvent("jarvis:gesture-manual", { detail: { action } }));
+    },
     selectPage: (n) => {
       navigationRevision.current++;
       queuedNavigation.current = null;

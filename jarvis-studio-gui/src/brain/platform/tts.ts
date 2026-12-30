@@ -135,3 +135,5 @@ export async function speakWithFallback(opts: SpeakWithFallbackOpts): Promise<Sp
     return { provider: "device", fellBack: true, reason };
   }
 }
+
+export { ChunkedTtsQueue, splitSpeechChunks } from "./ttsQueue";
