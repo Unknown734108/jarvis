@@ -1121,6 +1121,7 @@ export function ChatOverlay({
   onPickAgent,
   onToggleAgents,
   chatActivity = [],
+  inline = false,
 }) {
   const [draft, setDraft] = useState("");
   const [histOpen, setHistOpen] = useState(false);
@@ -1230,6 +1231,7 @@ export function ChatOverlay({
     return (
       <Sheet
         open={open}
+        inline={inline}
         title="Recent chats"
         onClose={onClose}
         onBack={() => setHistOpen(false)}
@@ -1328,6 +1330,7 @@ export function ChatOverlay({
   return (
     <Sheet
       open={open}
+      inline={inline}
       title="ASTRA"
       sub={chatSubtitle}
       headerLead={

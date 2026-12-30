@@ -1,15 +1,10 @@
-/* CameraVqaPanel.jsx — Track D On-Demand Camera VQA & Dual-Script Offline OCR.
- * Zero silent or background camera use: user explicitly triggers capture,
- * chooses Latin or Devanagari (Hindi) on-device ML Kit OCR, or explicitly opts
- * in before allowing cloud vision reasoning. Cached bytes clear immediately.
- */
+/* CameraVqaPanel.jsx — Honest Photo Capture / Image Upload & Offline OCR (Latin + Devanagari).
+ * Uses explicit user-triggered Android camera picker (`capture="environment"`) or gallery upload,
+ * never claims a silent/background/embedded live camera stream, and releases frames immediately. */
 import { useState } from "react";
 import { Group, Toggle, Warn } from "../Sheet";
-import {
-  offlineOcrBridge,
-  screenCaptureBridge,
-  screenPrivacyBridge,
-} from "../../brain/platform/phase3Bridge";
+import { offlineOcrBridge, screenCaptureBridge } from "../../brain/platform/phase3Bridge";
+import { captureAndAnalyzeScreenOnce, inspectCurrentScreenSafe } from "../../brain/screenAssistant";
 import { planScreenUnderstanding } from "../../brain/vision";
 
 function fileToBase64(file) {
@@ -43,7 +38,7 @@ export default function CameraVqaPanel() {
       const res = await offlineOcrBridge.recognize({ base64, script });
       if (res.ok) {
         setResultText(String(res.text || ""));
-        setStatus(res.summary || "On-device OCR complete.");
+        setStatus(res.summary || "On-device OCR complete. Image released.");
       } else {
         setStatus(res.summary || "Offline OCR unavailable.");
       }
@@ -58,13 +53,9 @@ export default function CameraVqaPanel() {
     setBusy(true);
     setResultText("");
     try {
-      const res = await screenPrivacyBridge.safeText();
-      if (res.ok) {
-        setResultText(String(res.text || ""));
-        setStatus(res.summary || "Safe screen text extracted.");
-      } else {
-        setStatus(res.summary || "Screen text unavailable.");
-      }
+      const res = await inspectCurrentScreenSafe();
+      setResultText(res.text || "");
+      setStatus(res.summary || "Screen inspection finished.");
     } finally {
       setBusy(false);
     }
@@ -72,9 +63,14 @@ export default function CameraVqaPanel() {
 
   const requestSingleShot = async () => {
     setBusy(true);
+    setResultText("");
     try {
-      const consent = await screenCaptureBridge.requestConsent();
-      setStatus(consent.summary || "Screen capture status updated.");
+      const res = await captureAndAnalyzeScreenOnce({
+        script,
+        userConsentedCloudVision: cloudConsent,
+      });
+      setResultText(res.text || "");
+      setStatus(res.summary || "Single-shot screen capture complete.");
     } finally {
       setBusy(false);
     }
@@ -93,11 +89,11 @@ export default function CameraVqaPanel() {
 
   return (
     <div className="sp-sheet">
-      <Group title="On-demand camera & offline OCR">
+      <Group title="Image upload, camera picker & offline OCR">
         <p className="sp-desc">
-          Camera opens only when you tap below — never silently or in the background. Images stay
-          on-device for ML Kit OCR (Latin or Hindi/Devanagari) and are released immediately after
-          extraction.
+          Opens Android’s camera picker or file picker only when you tap below — never silently or
+          in the background. Images stay on-device for ML Kit OCR (Latin or Hindi/Devanagari) and
+          are discarded immediately after extraction.
         </p>
         <div className="sp-field" style={{ marginTop: 8 }}>
           <label className="sp-label" htmlFor="astra-ocr-script">
@@ -115,7 +111,7 @@ export default function CameraVqaPanel() {
         </div>
         <div className="astra-row-actions" style={{ flexWrap: "wrap", gap: 6 }}>
           <label className="sp-btn sp-btn--primary" style={{ cursor: busy ? "wait" : "pointer" }}>
-            {busy ? "Processing…" : "Capture photo for OCR"}
+            {busy ? "Processing…" : "Take photo"}
             <input
               type="file"
               accept="image/*"
@@ -125,11 +121,21 @@ export default function CameraVqaPanel() {
               style={{ display: "none" }}
             />
           </label>
+          <label className="sp-btn" style={{ cursor: busy ? "wait" : "pointer" }}>
+            Upload image
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageFile}
+              disabled={busy}
+              style={{ display: "none" }}
+            />
+          </label>
           <button type="button" className="sp-btn" onClick={inspectScreenSafe} disabled={busy}>
-            Read screen safely (A11y)
+            Read screen text
           </button>
           <button type="button" className="sp-btn" onClick={requestSingleShot} disabled={busy}>
-            Single-shot screen capture
+            Single-shot capture
           </button>
           <button type="button" className="sp-btn" onClick={clearCachedFrame} disabled={busy}>
             Clear cached frame
@@ -142,7 +148,7 @@ export default function CameraVqaPanel() {
           hint={policyNote}
         />
         {status && (
-          <p className="sp-desc" style={{ marginTop: 8 }}>
+          <p className="sp-desc" style={{ marginTop: 8 }} role="status">
             {status}
           </p>
         )}
@@ -157,7 +163,7 @@ export default function CameraVqaPanel() {
         )}
         <Warn>
           First offline OCR use requires Google Play Services to finish downloading the selected
-          script model (~Latin / Devanagari). Password and banking screens are blocked automatically.
+          script model. Password, authenticator, and banking/UPI screens are blocked automatically.
         </Warn>
       </Group>
     </div>

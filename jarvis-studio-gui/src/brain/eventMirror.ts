@@ -7,6 +7,7 @@
 
 import { sharedEventLog, type EventLogStore } from "./eventLog";
 import { registerAuditMirror, type AuditEntry } from "./safety";
+import { eventLogBridge } from "./platform/phase3Bridge";
 
 const seenAuditIds = new Set<string>();
 const MAX_SEEN = 400;
@@ -38,13 +39,25 @@ export function mirrorAuditEntryToEventLog(
           ? "pending"
           : "info";
 
-  eventLog.record({
+  const saved = eventLog.record({
     ts: entry.ts,
     category: entry.tier === "CONFIRM" ? "approval" : "system",
     title: `${entry.tier}: ${entry.action}`,
     detail: entry.summary,
     outcome,
   });
+  // Best-effort mirror to isolated Android Room EventLogDatabase (never throws).
+  if (eventLog === sharedEventLog) {
+    void eventLogBridge
+      .record({
+        id: saved.id,
+        category: saved.category,
+        title: saved.title,
+        detail: saved.detail,
+        outcome: saved.outcome,
+      })
+      .catch(() => {});
+  }
   return true;
 }
 

@@ -147,7 +147,16 @@ export const eventLogBridge = {
 
 export const reminderAlarmsBridge = {
   upsert: (entry: { id: string; label: string; triggerAtMs: number; recurringDaily?: boolean }) =>
-    callNative<NativeBridgeReply & { count?: number }>("reminder_alarms_sync", {
+    callNative<
+      NativeBridgeReply & {
+        count?: number;
+        scheduled?: boolean;
+        exact?: boolean;
+        notifications?: boolean;
+        nextAtMs?: number;
+        error?: string;
+      }
+    >("reminder_alarms_sync", {
       action: "upsert",
       id: entry.id,
       label: entry.label,

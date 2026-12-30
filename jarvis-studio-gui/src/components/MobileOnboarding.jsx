@@ -8,12 +8,17 @@ import { checkKey } from "../brain/providers/models";
 import { extractProjectId } from "../brain/providers/vertexAuth";
 import { splitKeys } from "../brain/resolveConfig";
 import { inTauri } from "../brain/tools/httpClient";
+import { androidPlatform } from "../brain/platform";
 import "./onboarding.css";
 
-/* ANDROID FORK first-run setup. Step 1 picks how JARVIS reaches a model (free keys,
- * or a Google Cloud service account); step 2 takes the credentials and checks each
- * one against its provider as it is pasted, so a bad key shows up here instead of
- * as a failed first conversation. */
+/* ASTRA-native first-run onboarding wizard.
+ * 5 clear, skippable steps:
+ *   1. Welcome & Honest Architecture (local wake vs cloud STT vs LLM vs TTS)
+ *   2. AI Provider Keys (live verification against provider)
+ *   3. Microphone Permission & Live Check
+ *   4. Wake Word & Samsung One UI 8 Battery Guidance
+ *   5. Privacy, Permissions & Ready
+ */
 
 const PROVIDERS = {
   groq: { name: "Groq", url: "https://console.groq.com/keys", host: "console.groq.com" },
@@ -29,14 +34,12 @@ const PROVIDERS = {
   },
 };
 
-// The phone's browser, not JARVIS's own WebView (same command as the update notice).
 function openExternal(e, url) {
-  if (!inTauri()) return; // browser preview: the link's own target=_blank opens it
+  if (!inTauri()) return;
   e.preventDefault();
   void invoke("plugin:phone|open_url", { url }).catch(() => {});
 }
 
-/** Live verdict for one field: empty | checking | ok | unverified | partial | rejected. */
 function useKeyCheck(provider, raw) {
   const keys = useMemo(
     () => (provider === "vertex" ? [raw.trim()].filter(Boolean) : splitKeys(raw)),
@@ -46,7 +49,6 @@ function useKeyCheck(provider, raw) {
   useEffect(() => {
     if (!keys.length) return undefined;
     let live = true;
-    // Wait for typing/pasting to settle so each keystroke isn't a network call.
     const t = setTimeout(() => {
       void Promise.all(keys.map((k) => checkKey(provider, k))).then(
         (states) => live && setDone({ raw, states }),
@@ -87,289 +89,322 @@ function lampText({ state, total, bad }, okText) {
   }
 }
 
-function fieldNote(provider, { state, total }) {
-  const p = PROVIDERS[provider];
-  if (state === "rejected" || state === "partial") {
-    if (provider === "vertex") {
-      return "Google Cloud didn't accept this. Use the service account's JSON key file exactly as downloaded.";
-    }
-    return `${p.name} didn't accept ${total > 1 ? "one of these keys" : "this key"}. Copy it again from ${p.host}.`;
-  }
-  if (state === "unverified") {
-    return `Couldn't reach ${p.name} to check. It will be tried when you start.`;
-  }
-  return "";
-}
-
-function KeyField({ provider, label, purpose, optional, value, onChange, check, okText, json }) {
-  const p = PROVIDERS[provider];
-  const note = fieldNote(provider, check);
-  const readFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // picking the same file again should still fire
-    if (file) onChange(await file.text());
-  };
-  return (
-    <section className={`ob-field ob-field--${check.state}`}>
-      <div className="ob-field-hd">
-        <div className="ob-field-title">
-          <span className="ob-field-name">
-            {label}
-            {optional && <span className="ob-opt">Optional</span>}
-          </span>
-          <span className="ob-field-purpose">{purpose}</span>
-        </div>
-        <span className={`ob-lamp ob-lamp--${check.state}`}>{lampText(check, okText)}</span>
-      </div>
-      <textarea
-        className={`ob-input${json ? " ob-input--json" : ""}`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={json ? '{ "type": "service_account", … }' : "Paste your key"}
-        rows={json ? 4 : 1}
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        aria-label={json ? `${label} JSON key` : `${label} API key`}
-      />
-      {note && (
-        <p className="ob-note" role={check.state === "unverified" ? undefined : "alert"}>
-          {note}
-        </p>
-      )}
-      <div className="ob-field-actions">
-        <a
-          className="ob-link"
-          href={p.url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => openExternal(e, p.url)}
-        >
-          {json ? "Open Google Cloud" : "Get a free key"}
-          <Icon name="external" size={14} />
-        </a>
-        {json && (
-          <label className="ob-link">
-            Choose file
-            <Icon name="folder" size={14} />
-            <input type="file" className="ob-file" onChange={readFile} />
-          </label>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Privacy() {
-  return (
-    <p className="ob-privacy">
-      <Icon name="lock" size={14} />
-      Keys are encrypted on this phone and only ever sent to the provider they belong to.
-    </p>
-  );
-}
-
-export default function MobileOnboarding({ onSave, onExplore }) {
-  const [path, setPath] = useState(null); // null = choose | "keys" | "vertex"
-  const [groq, setGroq] = useState("");
-  const [gemini, setGemini] = useState("");
-  const [vertex, setVertex] = useState("");
+export default function MobileOnboarding({ onSave, onExplore, onClose }) {
+  const [step, setStep] = useState(0); // 0: welcome, 1: keys, 2: mic, 3: wake+battery, 4: privacy+ready
+  const [groqKey, setGroqKey] = useState("");
+  const [geminiKey, setGeminiKey] = useState("");
+  const [saJson, setSaJson] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-  useAndroidBack(path !== null, () => setPath(null));
+  const [error, setError] = useState("");
+  const [micStatus, setMicStatus] = useState("idle"); // idle | checking | ok | denied | error
+  const [micDetail, setMicDetail] = useState("");
 
-  const groqCheck = useKeyCheck("groq", groq);
-  const geminiCheck = useKeyCheck("gemini", gemini);
-  const vertexCheck = useKeyCheck("vertex", vertex);
+  useAndroidBack(step > 0, () => setStep((s) => Math.max(0, s - 1)));
 
-  const isVertex = path === "vertex";
-  const fields = isVertex ? [vertexCheck, groqCheck] : [groqCheck, geminiCheck];
-  const required = isVertex ? [vertexCheck] : fields;
-  const checking = fields.some((c) => c.state === "checking");
-  // A field you filled that nothing in accepted would only fail later, mid-sentence.
-  const blocked = fields.some((c) => c.state === "rejected");
-  const ready = required.some(usable);
-  const canStart = ready && !checking && !blocked && !saving;
+  const groq = useKeyCheck("groq", groqKey);
+  const gemini = useKeyCheck("gemini", geminiKey);
+  const vertex = useKeyCheck("vertex", saJson);
+  const project = useMemo(() => extractProjectId(saJson), [saJson]);
 
-  const startLabel = saving
-    ? "Starting…"
-    : checking
-      ? "Checking keys…"
-      : blocked
-        ? "Fix the key marked above"
-        : !ready
-          ? isVertex
-            ? "Add your service account"
-            : "Add a key to continue"
-          : "Start ASTRA";
+  const anyKey = usable(groq) || usable(gemini) || usable(vertex);
+  const checking = [groq, gemini, vertex].some((c) => c.state === "checking");
 
-  const start = async () => {
-    if (!canStart) return;
-    const keys = (raw) => splitKeys(raw).join("\n");
-    const cfg = { provider_mode: isVertex ? "vertex" : "auto" };
-    if (isVertex) cfg.vertex_sa_json = vertex.trim();
-    if (keys(groq)) cfg.groq_api_key = keys(groq);
-    if (!isVertex && keys(gemini)) cfg.gemini_api_key = keys(gemini);
-    setSaving(true);
-    setSaveFailed(false);
-    // Success flips needs_setup and unmounts this screen; only a failure lands here.
-    if ((await onSave(cfg)) === false) {
-      setSaving(false);
-      setSaveFailed(true);
+  const testMicrophone = async () => {
+    setMicStatus("checking");
+    setMicDetail("Requesting microphone access…");
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setMicStatus("error");
+      setMicDetail("Microphone API unavailable in this environment.");
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const active = stream.getAudioTracks().some((t) => t.readyState === "live");
+      setMicStatus(active ? "ok" : "error");
+      setMicDetail(
+        active
+          ? "Microphone access verified and live audio track opened."
+          : "Permission granted, but no live audio track was available.",
+      );
+    } catch (e) {
+      const denied = /denied|permission|NotAllowed/i.test(String(e?.name || e?.message || e));
+      setMicStatus(denied ? "denied" : "error");
+      setMicDetail(
+        denied
+          ? "Microphone permission was denied. Enable it in Android App Settings to use voice."
+          : e?.message || "Could not open the microphone.",
+      );
+    } finally {
+      stream?.getTracks().forEach((t) => t.stop());
     }
   };
 
-  if (!path) {
-    return (
-      <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-        <div className="ob-inner ob-inner--intro">
-          <header className="ob-hero">
-            <AstraLogo variant="lockup" width={236} alt="ASTRA — Your Personal AI Companion" />
-            <div style={{ display: "flex", justifyContent: "center", margin: "6px 0 8px" }}>
-              <AstraBlip status="idle" size={50} />
-            </div>
-            <h1 id="ob-title" className="ob-title">
-              Let&apos;s get you set up
-            </h1>
-            <p className="ob-lede">
-              ASTRA thinks with a cloud AI model. Connect one and it can talk with you, use your
-              apps, and run your PC and TV.
-            </p>
-          </header>
+  const finishSetup = async () => {
+    if (!anyKey && !onClose) {
+      onExplore?.();
+      return;
+    }
+    if (!anyKey && onClose) {
+      onClose();
+      return;
+    }
+    setError("");
+    setSaving(true);
+    try {
+      const cfg = {};
+      if (groqKey.trim()) cfg.groq_key = groqKey.trim();
+      if (geminiKey.trim()) cfg.gemini_key = geminiKey.trim();
+      if (saJson.trim()) {
+        cfg.vertex_sa_json = saJson.trim();
+        if (project) cfg.vertex_project = project;
+      }
+      cfg.provider = usable(vertex) ? "vertex" : usable(gemini) ? "gemini" : "groq";
+      await onSave?.(cfg);
+      onClose?.();
+    } catch (e) {
+      setError(e?.message || "Couldn't save those keys.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-          <div className="ob-choices">
-            <button type="button" className="ob-choice" onClick={() => setPath("keys")}>
-              <span className="ob-choice-ic">
-                <Icon name="key" size={22} />
-              </span>
-              <span className="ob-choice-body">
-                <span className="ob-choice-name">
-                  Free API keys <span className="ob-tag">Recommended</span>
-                </span>
-                <span className="ob-choice-desc">
-                  Groq and Google AI Studio. No card needed, about two minutes.
-                </span>
-              </span>
-              <Icon name="chevronRight" size={18} className="ob-choice-go" />
-            </button>
-            <button type="button" className="ob-choice" onClick={() => setPath("vertex")}>
-              <span className="ob-choice-ic">
-                <Icon name="cloud" size={22} />
-              </span>
-              <span className="ob-choice-body">
-                <span className="ob-choice-name">Google Cloud</span>
-                <span className="ob-choice-desc">
-                  Vertex AI on your Google Cloud credit. Needs a service account key file.
-                </span>
-              </span>
-              <Icon name="chevronRight" size={18} className="ob-choice-go" />
-            </button>
-          </div>
-
-          <button type="button" className="ob-choice" onClick={onExplore}>Explore without an AI key</button>
-          <p className="ob-lede">Read text and follow steps now. Connect an AI provider later in Settings.</p>
-          <Privacy />
-        </div>
-      </div>
-    );
-  }
+  const steps = ["Welcome", "AI Keys", "Mic", "Wake", "Ready"];
 
   return (
-    <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-      <div className="ob-inner" key={path}>
-        <nav className="ob-nav">
-          <button type="button" className="ob-back" onClick={() => setPath(null)}>
-            <Icon name="chevronLeft" size={18} />
-            Back
-          </button>
-          <span className="ob-crumb">{isVertex ? "Google Cloud" : "Free API keys"}</span>
-        </nav>
+    <div className="ob-overlay">
+      <div className="ob-card ob-card--mobile" role="dialog" aria-label="ASTRA setup">
+        <div className="ob-brand" style={{ justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <AstraLogo size={26} />
+            <span className="ob-brand-name">ASTRA</span>
+          </div>
+          <span className="ob-badge" style={{ fontSize: 11, opacity: 0.75 }}>
+            {step + 1} / {steps.length} · {steps[step]}
+          </span>
+        </div>
 
-        <h1 id="ob-title" className="ob-title">
-          {isVertex ? "Connect Google Cloud" : "Add your keys"}
-        </h1>
-        <p className="ob-lede">
-          {isVertex
-            ? "Paste or pick the JSON key of a service account that has the Vertex AI User role."
-            : "One is enough to start. With both, ASTRA gets voice, chat and web search."}
-        </p>
+        <div style={{ display: "flex", justifyContent: "center", margin: "6px 0 8px" }}>
+          <AstraBlip
+            status={micStatus === "checking" ? "listening" : "idle"}
+            size={48}
+            label="ASTRA companion"
+          />
+        </div>
 
-        {isVertex ? (
+        {step === 0 && (
           <>
-            <KeyField
-              provider="vertex"
-              label="Service account"
-              purpose="Gemini chat and voice on Vertex AI"
-              value={vertex}
-              onChange={setVertex}
-              check={vertexCheck}
-              okText={extractProjectId(vertex) || undefined}
-              json
-            />
-            <details className="ob-how">
-              <summary>How do I get this file?</summary>
-              <ol>
-                <li>In Google Cloud, open IAM &amp; Admin → Service accounts.</li>
-                <li>Create a service account and give it the Vertex AI User role.</li>
-                <li>Open it, then Keys → Add key → Create new key → JSON.</li>
-                <li>Pick the downloaded file here with Choose file.</li>
-              </ol>
-            </details>
-            <KeyField
-              provider="groq"
-              label="Groq"
-              purpose="Faster voice recognition with Whisper"
-              optional
-              value={groq}
-              onChange={setGroq}
-              check={groqCheck}
-            />
+            <h1 className="ob-title">Meet ASTRA</h1>
+            <p className="ob-desc">
+              Your personal voice-first AI operator. Here is honestly how each layer works:
+            </p>
+            <div className="ob-note" style={{ textAlign: "left", display: "grid", gap: 6 }}>
+              <div><strong>Local wake word:</strong> runs on-device via ONNX (no audio uploaded while idle).</div>
+              <div><strong>Speech-to-text:</strong> cloud-based (Groq Whisper or Vertex AI — not offline).</div>
+              <div><strong>AI reasoning:</strong> cloud models (Gemini / Groq / Vertex) + local fast router.</div>
+              <div><strong>Text-to-speech:</strong> Android offline voice or optional ElevenLabs.</div>
+            </div>
+            <div className="ob-actions">
+              <button type="button" className="ob-btn ob-btn--primary" onClick={() => setStep(1)}>
+                Set up ASTRA
+              </button>
+              <button type="button" className="ob-btn" onClick={onClose || onExplore}>
+                Skip for now
+              </button>
+            </div>
           </>
-        ) : (
+        )}
+
+        {step === 1 && (
           <>
-            <KeyField
-              provider="groq"
-              label="Groq"
-              purpose="Voice, “Hey Astra” and fast chat"
-              value={groq}
-              onChange={setGroq}
-              check={groqCheck}
-            />
-            <KeyField
-              provider="gemini"
-              label="Google AI Studio"
-              purpose="Gemini chat, web search and images"
-              value={gemini}
-              onChange={setGemini}
-              check={geminiCheck}
-            />
-            {groqCheck.state === "empty" && usable(geminiCheck) && (
-              <p className="ob-hint">
-                <Icon name="mic" size={15} />
-                Without a Groq key ASTRA can&apos;t hear you, so you&apos;ll type instead. You can
-                add one later in Settings.
+            <h1 className="ob-title">Connect AI Providers</h1>
+            <p className="ob-desc">
+              Keys are encrypted inside Android Keystore on this device. You can add or change them anytime.
+            </p>
+
+            <section className={`ob-field ob-field--${gemini.state}`}>
+              <div className="ob-field-hd">
+                <div className="ob-field-title">
+                  <span className="ob-field-name">Gemini (Google AI Studio)</span>
+                  <span className="ob-field-purpose">Reasoning &amp; live web search grounding</span>
+                </div>
+                <span className="ob-lamp">{lampText(gemini)}</span>
+              </div>
+              <input
+                className="ob-input"
+                type="password"
+                autoComplete="off"
+                value={geminiKey}
+                onChange={(e) => setGeminiKey(e.target.value)}
+                placeholder="AIza…"
+              />
+              <a
+                className="ob-link"
+                href={PROVIDERS.gemini.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => openExternal(e, PROVIDERS.gemini.url)}
+              >
+                Get a Gemini key <Icon name="external" size={12} />
+              </a>
+            </section>
+
+            <section className={`ob-field ob-field--${groq.state}`}>
+              <div className="ob-field-hd">
+                <div className="ob-field-title">
+                  <span className="ob-field-name">Groq</span>
+                  <span className="ob-field-purpose">Fast replies &amp; Whisper speech-to-text</span>
+                </div>
+                <span className="ob-lamp">{lampText(groq)}</span>
+              </div>
+              <input
+                className="ob-input"
+                type="password"
+                autoComplete="off"
+                value={groqKey}
+                onChange={(e) => setGroqKey(e.target.value)}
+                placeholder="gsk_…"
+              />
+              <a
+                className="ob-link"
+                href={PROVIDERS.groq.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => openExternal(e, PROVIDERS.groq.url)}
+              >
+                Get a Groq key <Icon name="external" size={12} />
+              </a>
+            </section>
+
+            <p className="ob-note">
+              Note: Gemini-only setups can detect “Hey Astra” locally, but transcribing spoken commands requires Groq Whisper (or Vertex AI).
+            </p>
+
+            <details className="ob-note">
+              <summary style={{ cursor: "pointer" }}>Optional: Vertex AI Service Account JSON</summary>
+              <textarea
+                className="ob-input"
+                rows={3}
+                value={saJson}
+                onChange={(e) => setSaJson(e.target.value)}
+                placeholder='{"type":"service_account",...}'
+                style={{ marginTop: 8 }}
+              />
+            </details>
+
+            <div className="ob-actions">
+              <button type="button" className="ob-btn" onClick={() => setStep(0)}>
+                Back
+              </button>
+              <button type="button" className="ob-btn ob-btn--primary" disabled={checking} onClick={() => setStep(2)}>
+                {anyKey ? "Continue" : "Skip keys for now"}
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h1 className="ob-title">Microphone Check</h1>
+            <p className="ob-desc">
+              Verify that Android allows ASTRA to open your microphone. Nothing is uploaded during this check.
+            </p>
+            <div className="ob-actions">
+              <button
+                type="button"
+                className="ob-btn ob-btn--primary"
+                disabled={micStatus === "checking"}
+                onClick={() => void testMicrophone()}
+              >
+                <Icon name="mic" size={16} />{" "}
+                {micStatus === "checking" ? "Checking…" : micStatus === "ok" ? "Test again" : "Test microphone"}
+              </button>
+            </div>
+            {micDetail && (
+              <p className="ob-note" role="status">
+                {micDetail}
               </p>
             )}
-            <p className="ob-hint">
-              <Icon name="info" size={15} />
-              Got several keys? Put one per line. Free limits count per key, so ASTRA moves to the
-              next when one runs out.
-            </p>
+            <div className="ob-actions">
+              <button type="button" className="ob-btn" onClick={() => setStep(1)}>
+                Back
+              </button>
+              <button type="button" className="ob-btn ob-btn--primary" onClick={() => setStep(3)}>
+                Continue
+              </button>
+            </div>
           </>
         )}
 
-        <div className="ob-foot">
-          {saveFailed && (
-            <p className="ob-error" role="alert">
-              Couldn&apos;t save to this phone&apos;s secure storage. Try again.
+        {step === 3 && (
+          <>
+            <h1 className="ob-title">Wake Word &amp; Battery</h1>
+            <p className="ob-desc">
+              On Samsung One UI 8, Android can stop background wake-word listening unless ASTRA is allowed to run unrestricted.
             </p>
-          )}
-          <button type="button" className="ob-start" disabled={!canStart} onClick={start}>
-            {startLabel}
-          </button>
-          <Privacy />
-        </div>
+            <div className="ob-note" style={{ textAlign: "left", display: "grid", gap: 6 }}>
+              <div>1. Open App battery settings and choose <strong>Unrestricted</strong>.</div>
+              <div>2. Remove ASTRA from <strong>Deep sleeping apps</strong>.</div>
+              <div>3. Real-world “Hey Astra” accuracy should be tested in <strong>Settings → Voice → Wake-word diagnostics</strong>.</div>
+            </div>
+            <div className="ob-actions">
+              <button
+                type="button"
+                className="ob-btn"
+                onClick={() => void androidPlatform.system.control("app_battery")}
+              >
+                Open App battery settings
+              </button>
+            </div>
+            <div className="ob-actions">
+              <button type="button" className="ob-btn" onClick={() => setStep(2)}>
+                Back
+              </button>
+              <button type="button" className="ob-btn ob-btn--primary" onClick={() => setStep(4)}>
+                Continue
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <h1 className="ob-title">Privacy &amp; Ready</h1>
+            <p className="ob-desc">
+              Sensitive actions (WhatsApp, SMS, calls, screen capture) always require your explicit confirmation. You can tap <strong>STOP</strong> anytime to halt speech or tasks.
+            </p>
+            <div className="ob-actions">
+              <button
+                type="button"
+                className="ob-btn"
+                onClick={() => void androidPlatform.openAccessibilitySettings()}
+              >
+                Optional: Accessibility
+              </button>
+              <button
+                type="button"
+                className="ob-btn"
+                onClick={() => void androidPlatform.system.control("notifications")}
+              >
+                Optional: Notifications
+              </button>
+            </div>
+            {error && <p className="ob-error" role="alert">{error}</p>}
+            <div className="ob-actions">
+              <button type="button" className="ob-btn" onClick={() => setStep(3)}>
+                Back
+              </button>
+              <button
+                type="button"
+                className="ob-btn ob-btn--primary"
+                disabled={saving}
+                onClick={() => void finishSetup()}
+              >
+                {saving ? "Saving…" : anyKey ? "Finish & Open ASTRA" : "Enter ASTRA (Local mode)"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

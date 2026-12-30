@@ -157,6 +157,15 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name="com.jarvis.phone.ReminderAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.jarvis.phone.REMINDER_FIRE" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- "When I get home" routines: a Wi-Fi network became available (ArrivalWatcher.kt). -->
         <receiver
             android:name="com.jarvis.phone.ArrivalReceiver"

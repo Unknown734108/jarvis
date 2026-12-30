@@ -1500,7 +1500,7 @@ export default function Settings({
                 "---\nname: Research Helper\ndescription: Compare reliable sources\nkeywords: research, sources\n---\nPrefer primary sources. State uncertainty and cite your sources.",
               )
             }
-            download="jarvis-skill-template.md"
+            download="astra-skill-template.md"
           >
             Download example skill
           </a>

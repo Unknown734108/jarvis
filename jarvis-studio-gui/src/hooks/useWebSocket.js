@@ -56,7 +56,7 @@ export function useWebSocket() {
   const [sysInfo, setSysInfo] = useState({
     model_override: "",
     tts: "edge-tts",
-    wakeWord: "hey_jarvis",
+    wakeWord: "hey_astra",
     ram: null,
     vram: null,
   });

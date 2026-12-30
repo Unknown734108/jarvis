@@ -28,25 +28,28 @@ export default function Sheet({
   footer,
   className = "",
   bodyRef,
+  inline = false,
   children,
 }) {
   // ponytail: read once per mount; resizing across the breakpoint keeps the first layout.
-  const [wide] = useState(() => window.matchMedia?.(WIDE_QUERY).matches ?? false);
-  useAndroidBack(open, () => (onBack ? onBack() : onClose()));
+  const [wide] = useState(() =>
+    typeof window !== "undefined" ? (window.matchMedia?.(WIDE_QUERY).matches ?? false) : false,
+  );
+  useAndroidBack(open && !inline, () => (onBack ? onBack() : onClose()));
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const onKey = (e) => e.key === "Escape" && (onBack ? onBack() : onClose());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onBack, onClose]);
+  }, [open, inline, onBack, onClose]);
 
   if (!open) return null;
-  return createPortal(
-    <div className="settings-overlay" onClick={onClose}>
+  const content = (
+    <div className={`settings-overlay${inline ? " settings-overlay--inline" : ""}`} onClick={inline ? undefined : onClose}>
       <div
-        className={`sp ${wide ? "sp--float" : ""} ${className}`}
-        role="dialog"
-        aria-modal="true"
+        className={`sp ${wide && !inline ? "sp--float" : ""} ${inline ? "sp--inline" : ""} ${className}`}
+        role={inline ? "region" : "dialog"}
+        aria-modal={inline ? undefined : "true"}
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
       >
@@ -67,9 +70,11 @@ export default function Sheet({
           )}
           <div className="sp-hdr-actions">
             {actions}
-            <button type="button" className="sp-close" onClick={onClose} aria-label="Close">
-              <Icon name="close" size={18} />
-            </button>
+            {!inline && (
+              <button type="button" className="sp-close" onClick={onClose} aria-label="Close">
+                <Icon name="close" size={18} />
+              </button>
+            )}
           </div>
         </header>
         <div className="sp-body" ref={bodyRef}>
@@ -77,9 +82,9 @@ export default function Sheet({
         </div>
         {footer && <footer className="sp-foot">{footer}</footer>}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? content : createPortal(content, document.body);
 }
 
 /** An icon-only header button. The label is for screen readers and the tooltip. */

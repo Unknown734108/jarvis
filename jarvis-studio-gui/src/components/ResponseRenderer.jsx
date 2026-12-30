@@ -21,7 +21,7 @@ function downloadDataUrl(dataUrl, caption) {
         .replace(/^here'?s the image for:\s*/i, "")
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-+|-+$/g, "")
-        .slice(0, 48) || "jarvis-image";
+        .slice(0, 48) || "astra-image";
     const b64 = dataUrl.split(",")[1] || "";
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);

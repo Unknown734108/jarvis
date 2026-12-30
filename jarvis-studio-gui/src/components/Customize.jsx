@@ -184,7 +184,7 @@ function saveThemeFile(preset) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${preset.name.replace(/[^\w -]+/g, "").trim() || "theme"}.jarvis-theme.json`;
+  a.download = `${preset.name.replace(/[^\w -]+/g, "").trim() || "theme"}.astra-theme.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -227,7 +227,7 @@ export default function Customize({ screen, onClose, onPatch }) {
       if (!t || typeof t !== "object" || !LOOK_KEYS.some((k) => k in t))
         throw new Error("not a theme");
       onPatch({
-        import_preset: { ...t, name: t.name || file.name.replace(/(\.jarvis-theme)?\.json$/i, "") },
+        import_preset: { ...t, name: t.name || file.name.replace(/(\.(astra|jarvis)-theme)?\.json$/i, "") },
       });
       setError("");
     } catch {

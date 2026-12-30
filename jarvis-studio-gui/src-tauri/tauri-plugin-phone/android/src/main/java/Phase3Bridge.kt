@@ -241,18 +241,38 @@ internal object Phase3Bridge {
                     ReminderAlarms.Entry(cleanId, label.trim().take(160), triggerAtMs, recurringDaily),
                 )
                 ReminderAlarms.save(context, next)
+                val sched = ReminderAlarms.scheduleNext(context, next, nowMs)
                 JSObject().apply {
                     put("ok", true)
                     put("count", next.size)
-                    put("summary", "Reminder saved (${next.size} total).")
+                    put("scheduled", sched.scheduled)
+                    put("exact", sched.exact)
+                    put("notifications", sched.notifications)
+                    put("nextAtMs", sched.nextAtMs)
+                    if (sched.error.isNotEmpty()) put("error", sched.error)
+                    put(
+                        "summary",
+                        when {
+                            sched.scheduled && sched.exact && sched.notifications ->
+                                "Reminder scheduled on Android AlarmManager (exact)."
+                            sched.scheduled && !sched.notifications ->
+                                "Reminder scheduled, but notifications are disabled in Android settings."
+                            sched.scheduled ->
+                                "Reminder scheduled (inexact fallback — grant exact alarms for precise timing)."
+                            else ->
+                                "Reminder saved, but OS alarm scheduling failed: ${sched.error.ifBlank { "no upcoming trigger" }}"
+                        },
+                    )
                 }
             }
             "remove" -> {
                 val next = ReminderAlarms.remove(current, id.trim())
                 ReminderAlarms.save(context, next)
+                val sched = ReminderAlarms.scheduleNext(context, next, nowMs)
                 JSObject().apply {
                     put("ok", true)
                     put("count", next.size)
+                    put("scheduled", sched.scheduled)
                     put("summary", "Reminder removed (${next.size} remaining).")
                 }
             }

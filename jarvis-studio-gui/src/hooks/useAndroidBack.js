@@ -17,7 +17,7 @@ export function useAndroidBack(active, handler) {
     ref.current = handler;
   });
   useEffect(() => {
-    if (!active || !("__TAURI_INTERNALS__" in window)) return;
+    if (!active || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     let listener = null;
     let gone = false;
     onBackButtonPress(() => ref.current())

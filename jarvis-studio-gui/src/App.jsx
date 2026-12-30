@@ -3,6 +3,7 @@ import { useLocalExploration } from "./hooks/useLocalExploration";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useAssistant, IS_MOBILE } from "./hooks/useAssistant";
 import { JarvisHUD } from "./hud/HudApp";
+import AstraShell from "./astra/AstraShell";
 import { DEFAULT_DIRECTION } from "./hud/hudConstants";
 import Settings from "./components/Settings";
 import { useGestureModes } from "./gestures/useGestureModes";
@@ -229,6 +230,7 @@ export default function App() {
   const [remoteOpen, setRemoteOpen] = useState(false); // Remote-PC pairing (mobile)
   const openRemote = useCallback(() => setRemoteOpen(true), []);
   const [screenOpen, setScreenOpen] = useState(false); // Remote-desktop live view (mobile)
+  const [manualOnboarding, setManualOnboarding] = useState(false);
   const gestureHost = useMemo(
     () =>
       androidGestureHost({
@@ -974,71 +976,118 @@ export default function App() {
       <div className="app-shell">
         {exploring && (!isConnected || sysInfo.needs_setup) &&
           <LocalFeatures connected={isConnected} onConnect={() => openSettings("keys")} />}
-        <JarvisHUD
-          config={hudConfig}
-          toolbar={toolbar}
-          onOpenHandsFree={openHandsFree}
-          screen={screen}
-          status={status}
-          activeTask={unifiedTasks.find((t) => ACTIVE_TASK_STATES.has(t.status))}
-          telemetry={telemetry}
-          weather={weather}
-          netInfo={netInfo}
-          schedule={schedule}
-          messages={messages}
-          commands={commands}
-          onClearCommands={clearCommands}
-          recordings={recordings}
-          allowedDirs={sysInfo.allowed_dirs || []}
-          panels={panels}
-          onTogglePanel={togglePanel}
-          chatOpen={chatOpen}
-          setChatOpen={setChatOpen}
-          skillsOpen={skillsOpen}
-          setSkillsOpen={setSkillsOpen}
-          capsOpen={capsOpen}
-          setCapsOpen={setCapsOpen}
-          powerOpen={powerOpen}
-          setPowerOpen={setPowerOpen}
-          memoryOpen={memoryOpen}
-          setMemoryOpen={setMemoryOpen}
-          memory={memory}
-          onRemember={rememberFact}
-          onForget={forgetMemory}
-          onSend={sendMessage}
-          onStop={stopSpeech}
-          onReset={resetConversation}
-          onUpload={sendUpload}
-          onNotify={notify}
-          runAction={runAction}
-          onSaveDirs={saveDirs}
-          conversations={conversations}
-          chatActivity={chatActivity}
-          waitingItems={waitingItems}
-          onOpenWaiting={(item) => {
-            if (item?.target === "tasks") setActivityOpen(true);
-            else if (item?.target === "clarify") document.querySelector(".clarify-input")?.focus();
-            else document.querySelector(".perm-approve, .perm-dialog button")?.focus();
-          }}
-          onNewChat={newConversation}
-          onOpenConversation={openConversation}
-          onDeleteConversation={deleteConversation}
-          onRefreshConversations={listConversations}
-          onClearConversations={clearConversations}
-          sysInfo={sysInfo}
-          appControlOn={appControlOn}
-          pcConfig={pcConfig}
-          pcState={pcState}
-          tvConfig={tvConfig}
-          onOpenSettings={openSettings}
-          onOpenRemote={openRemote}
-          onListen={triggerListen}
-          conversationMode={conversationMode}
-          onConversationMode={setConversationModeOn}
-          activeAgent={activeAgent}
-          onPickAgent={pickAgent}
-          onToggleAgents={toggleAgents}
-        />
+        {IS_MOBILE ? (
+          <AstraShell
+            status={status}
+            activeTask={unifiedTasks.find((t) => ACTIVE_TASK_STATES.has(t.status))}
+            messages={messages}
+            recordings={recordings}
+            allowedDirs={sysInfo.allowed_dirs || []}
+            memory={memory}
+            onRemember={rememberFact}
+            onForget={forgetMemory}
+            onSend={sendMessage}
+            onStop={stopSpeech}
+            onReset={resetConversation}
+            onUpload={sendUpload}
+            runAction={runAction}
+            onSaveDirs={saveDirs}
+            onNotify={notify}
+            conversations={conversations}
+            onNewChat={newConversation}
+            onOpenConversation={openConversation}
+            onDeleteConversation={deleteConversation}
+            onRefreshConversations={listConversations}
+            onClearConversations={clearConversations}
+            sysInfo={sysInfo}
+            appControlOn={appControlOn}
+            pcConfig={pcConfig}
+            pcState={pcState}
+            onOpenSettings={openSettings}
+            onOpenHandsFree={openHandsFree}
+            onOpenRemote={openRemote}
+            onListen={triggerListen}
+            conversationMode={conversationMode}
+            onConversationMode={setConversationModeOn}
+            activeAgent={activeAgent}
+            onPickAgent={pickAgent}
+            onToggleAgents={toggleAgents}
+            waitingItems={waitingItems}
+            onOpenWaiting={(item) => {
+              if (item?.target === "tasks") setActivityOpen(true);
+              else if (item?.target === "clarify") document.querySelector(".clarify-input")?.focus();
+              else document.querySelector(".perm-approve, .perm-dialog button")?.focus();
+            }}
+            chatActivity={chatActivity}
+            onRunOnboarding={() => setManualOnboarding(true)}
+          />
+        ) : (
+          <JarvisHUD
+            config={hudConfig}
+            toolbar={toolbar}
+            onOpenHandsFree={openHandsFree}
+            screen={screen}
+            status={status}
+            activeTask={unifiedTasks.find((t) => ACTIVE_TASK_STATES.has(t.status))}
+            telemetry={telemetry}
+            weather={weather}
+            netInfo={netInfo}
+            schedule={schedule}
+            messages={messages}
+            commands={commands}
+            onClearCommands={clearCommands}
+            recordings={recordings}
+            allowedDirs={sysInfo.allowed_dirs || []}
+            panels={panels}
+            onTogglePanel={togglePanel}
+            chatOpen={chatOpen}
+            setChatOpen={setChatOpen}
+            skillsOpen={skillsOpen}
+            setSkillsOpen={setSkillsOpen}
+            capsOpen={capsOpen}
+            setCapsOpen={setCapsOpen}
+            powerOpen={powerOpen}
+            setPowerOpen={setPowerOpen}
+            memoryOpen={memoryOpen}
+            setMemoryOpen={setMemoryOpen}
+            memory={memory}
+            onRemember={rememberFact}
+            onForget={forgetMemory}
+            onSend={sendMessage}
+            onStop={stopSpeech}
+            onReset={resetConversation}
+            onUpload={sendUpload}
+            onNotify={notify}
+            runAction={runAction}
+            onSaveDirs={saveDirs}
+            conversations={conversations}
+            chatActivity={chatActivity}
+            waitingItems={waitingItems}
+            onOpenWaiting={(item) => {
+              if (item?.target === "tasks") setActivityOpen(true);
+              else if (item?.target === "clarify") document.querySelector(".clarify-input")?.focus();
+              else document.querySelector(".perm-approve, .perm-dialog button")?.focus();
+            }}
+            onNewChat={newConversation}
+            onOpenConversation={openConversation}
+            onDeleteConversation={deleteConversation}
+            onRefreshConversations={listConversations}
+            onClearConversations={clearConversations}
+            sysInfo={sysInfo}
+            appControlOn={appControlOn}
+            pcConfig={pcConfig}
+            pcState={pcState}
+            tvConfig={tvConfig}
+            onOpenSettings={openSettings}
+            onOpenRemote={openRemote}
+            onListen={triggerListen}
+            conversationMode={conversationMode}
+            onConversationMode={setConversationModeOn}
+            activeAgent={activeAgent}
+            onPickAgent={pickAgent}
+            onToggleAgents={toggleAgents}
+          />
+        )}
       </div>
 
       {(browserState.open || controlState.armed || (!isConnected && !exploring)) && !IS_MOBILE && (
@@ -1243,10 +1292,13 @@ export default function App() {
 
       {/* First-run setup: API keys. On a phone there's no Windows storage folder to
           pick, so use the slim mobile key-entry; on desktop, the full Onboarding. */}
-      {isConnected &&
-        sysInfo.needs_setup && !exploring &&
+      {(manualOnboarding || (isConnected && sysInfo.needs_setup && !exploring)) &&
         (IS_MOBILE ? (
-          <MobileOnboarding onExplore={exploreLocal} onSave={sendConfig} />
+          <MobileOnboarding
+            onExplore={exploreLocal}
+            onSave={sendConfig}
+            onClose={manualOnboarding ? () => setManualOnboarding(false) : undefined}
+          />
         ) : (
           <Onboarding onExplore={exploreLocal} sysInfo={sysInfo} onSave={(cfg) => sendConfig(cfg)} />
         ))}

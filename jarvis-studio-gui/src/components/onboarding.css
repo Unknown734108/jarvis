@@ -475,3 +475,130 @@
   --orb: 128px;
   cursor: default;
 }
+
+/* ── ASTRA 5-step MobileOnboarding card layout ── */
+.ob-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px
+    calc(max(env(safe-area-inset-bottom, 0px), 16px) + 20px);
+  background:
+    radial-gradient(640px 360px at 50% -10%, rgba(255, 61, 165, 0.16), transparent 62%),
+    radial-gradient(480px 300px at 90% 105%, rgba(0, 229, 255, 0.08), transparent 65%),
+    #04040a;
+  color: #f5f3fa;
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.ob-card {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 20px 18px 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 61, 165, 0.25);
+  background: rgba(14, 12, 26, 0.94);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: ob-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ob-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ob-brand-name {
+  font-family: "Orbitron", "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  background: linear-gradient(90deg, #f5f3fa, #ff77c8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ob-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(235, 230, 248, 0.78);
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+}
+
+.ob-card .ob-title {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 22px;
+}
+
+.ob-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(235, 230, 248, 0.72);
+  text-align: center;
+}
+
+.ob-card > .ob-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(240, 236, 250, 0.85);
+  font-size: 12.5px;
+  line-height: 1.48;
+}
+
+.ob-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ob-btn {
+  flex: 1 1 120px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f3fa;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ob-btn--primary {
+  border-color: rgba(255, 61, 165, 0.5);
+  background: linear-gradient(135deg, #ff3da5, #ff77c8);
+  color: #090611;
+}
+
+.ob-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-card {
+    animation: none;
+  }
+}
