@@ -72,6 +72,10 @@ import { discoverModels } from "../brain/providers/models";
 import { isDead as isModelDead, refreshCatalog } from "../brain/providers/catalog";
 import { listPlaybooks, removePlaybook } from "../brain/memory/proceduralLearning";
 import {
+  describeActionSpec,
+  sharedChatActivityStore,
+} from "../brain/chatActivityStore";
+import {
   estimateUnknown as estimateUnknownModels,
   subscribe as subscribeRanking,
   summary as rankingSummary,
@@ -383,7 +387,25 @@ export function useBrain() {
 
   const hasKey = secretsReady && Boolean(stored.geminiKey || stored.groqKey || stored.vertexSaJson);
 
-  const memoryRef = useRef(createStore());
+  const [memoryStore] = useState(createStore);
+  const memoryRef = useRef(memoryStore);
+  const [activeConversationId, setActiveConversationId] = useState(
+    () => memoryStore.activeThreadId?.() || "default",
+  );
+  const activeConversationIdRef = useRef(activeConversationId);
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
+  const activeTurnRef = useRef(null); // { conversationId, messageId }
+  const [activityTick, setActivityTick] = useState(0);
+  useEffect(() => {
+    sharedChatActivityStore.markInterrupted();
+    return sharedChatActivityStore.subscribe(() => setActivityTick((n) => n + 1));
+  }, []);
+  const chatActivity = useMemo(
+    () => sharedChatActivityStore.listForConversation(activeConversationId),
+    [activeConversationId, activityTick], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const locationRef = useRef(new LocationService(stored.pinnedLocation || ""));
 
   const refreshSchedule = useCallback(() => {
@@ -432,9 +454,40 @@ export function useBrain() {
   const memorySyncedRef = useRef(null);
   // A command the paired PC sent (phone.command): set further down, with sendMessage.
   const pcCommandRef = useRef(null);
+  const onDispatchStart = useCallback((spec) => {
+    const turn = activeTurnRef.current;
+    if (!turn || !spec?.type) return undefined;
+    const entry = sharedChatActivityStore.recordStart({
+      conversationId: turn.conversationId,
+      messageId: turn.messageId,
+      tool: spec.type,
+      detail: describeActionSpec(spec),
+    });
+    return entry?.id;
+  }, []);
   const onDispatched = useCallback(
-    (spec, result) => {
+    (spec, result, callId) => {
       logCommand(spec, result);
+      const turn = activeTurnRef.current;
+      if (turn && spec?.type) {
+        const outcome = result?.result?.status;
+        const status =
+          outcome === "cancelled" || result?.error === "cancelled"
+            ? "cancelled"
+            : result?.ok === false
+              ? "failed"
+              : "succeeded";
+        sharedChatActivityStore.recordFinish({
+          id: callId,
+          conversationId: turn.conversationId,
+          messageId: turn.messageId,
+          tool: spec.type,
+          status,
+          summary: result?.summary || "",
+          detail: describeActionSpec(spec),
+          error: status === "succeeded" ? undefined : result?.error || result?.summary || undefined,
+        });
+      }
       // Re-read rather than trust result.data: a reset returns no config, and the
       // HUD kept the old look until the next launch.
       if (spec?.type === "screen" && result?.ok) setScreen(loadScreenConfig());
@@ -1571,6 +1624,7 @@ export function useBrain() {
       shouldStopPhoneTask: () => phoneTaskStopRef.current,
       authorizePhoneAction,
       onDispatched,
+      onDispatchStart,
     });
   }, [
     remote,
@@ -1580,6 +1634,7 @@ export function useBrain() {
     taskPlatform,
     authorizePhoneAction,
     onDispatched,
+    onDispatchStart,
   ]);
 
   const sysInfo = useMemo(() => {
@@ -1710,6 +1765,8 @@ export function useBrain() {
       busyRef.current = true;
       setStatus("thinking");
       const replyId = uid();
+      const turnConvId = activeConversationIdRef.current;
+      activeTurnRef.current = { conversationId: turnConvId, messageId: replyId };
       let spoken = "";
       try {
         const reply = await brainRef.current.ask(
@@ -1717,6 +1774,7 @@ export function useBrain() {
           display,
           photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
           storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
+          replyId,
         );
         spoken = reply;
         setMessages((prev) => [
@@ -1725,10 +1783,17 @@ export function useBrain() {
         ]);
       } catch (err) {
         spoken = `Sorry — I hit an error: ${err?.message || err}`;
+        sharedChatActivityStore.finalizePending(
+          turnConvId,
+          "interrupted",
+          err?.message || String(err),
+        );
         setMessages((prev) => [
           ...prev,
           { role: "jarvis", text: spoken, actions: drainCards(), finalized: true, id: replyId },
         ]);
+      } finally {
+        activeTurnRef.current = null;
       }
       // Speak the reply via ElevenLabs when selected and configured, falling back to
       // device TTS (unless muted). "speaking" status drives the HUD waveform.
@@ -2164,27 +2229,47 @@ export function useBrain() {
     [sendConfig],
   );
 
+  const listMemoryRef = useRef(null);
   const resetConversation = useCallback(() => {
-    void memoryRef.current.clearConversation();
-    setMessages([]);
-  }, []);
+    const prevId = activeConversationIdRef.current;
+    void memoryRef.current.clearConversation().then((res) => {
+      if (res && res.ok === false) {
+        pushWarning(res.summary || "Could not clear conversation.");
+        return;
+      }
+      if (prevId) sharedChatActivityStore.deleteForConversation(prevId);
+      const nextId = memoryRef.current.activeThreadId?.() || "default";
+      activeConversationIdRef.current = nextId;
+      setActiveConversationId(nextId);
+      setMessages([]);
+      void listMemoryRef.current?.();
+    });
+  }, [pushWarning]);
 
   const listConversationsInner = async () => {
     const recents = await memoryRef.current.listRecents();
+    const counts = sharedChatActivityStore.countsByConversation();
     setConversations(
       recents.map((r) => {
         const first = r.turns.find((t) => t.role === "user");
         return {
           id: r.id,
           title: r.title,
+          ts: r.savedAt,
           saved_at: r.savedAt,
+          count: r.turns.length,
+          activityCount: counts[r.id] || 0,
           preview: (first?.display ?? first?.content ?? "").slice(0, 80),
         };
       }),
     );
   };
   const newConversation = useCallback(async () => {
+    const beforeId = activeConversationIdRef.current;
     await memoryRef.current.archiveConversation();
+    const nextId = memoryRef.current.activeThreadId?.() || beforeId;
+    activeConversationIdRef.current = nextId;
+    setActiveConversationId(nextId);
     setMessages([]);
     void listConversationsInner();
   }, []);
@@ -2195,7 +2280,7 @@ export function useBrain() {
       text: t.display ?? t.content,
       actions: [],
       finalized: true,
-      id: uid(),
+      id: t.id || uid(),
     }));
 
   const listConversations = useCallback(() => {
@@ -2204,19 +2289,31 @@ export function useBrain() {
 
   const openConversation = useCallback(async (id) => {
     const ok = await memoryRef.current.restoreRecent(id);
-    if (!ok) return;
+    if (!ok) {
+      pushWarning("That saved conversation could not be opened — your current chat is safe.");
+      return;
+    }
+    const nextId = memoryRef.current.activeThreadId?.() || id;
+    activeConversationIdRef.current = nextId;
+    setActiveConversationId(nextId);
     const turns = await memoryRef.current.recentTurns();
     setMessages(turnsToMessages(turns));
-  }, []);
+    void listConversationsInner();
+    void listMemoryRef.current?.();
+  }, [pushWarning]);
 
   const deleteConversation = useCallback(async (id) => {
     await memoryRef.current.deleteRecent(id);
+    sharedChatActivityStore.deleteForConversation(id);
     void listConversationsInner();
+    void listMemoryRef.current?.();
   }, []);
 
   const clearConversations = useCallback(async () => {
     await memoryRef.current.clearRecents();
+    sharedChatActivityStore.keepOnlyConversations([activeConversationIdRef.current]);
     setConversations([]);
+    void listMemoryRef.current?.();
   }, []);
 
   // ── Memory view (dock → MEMORY, or "open memory") ─────────────────────────────
@@ -2227,6 +2324,7 @@ export function useBrain() {
   const listMemory = useCallback(async () => {
     const store = memoryRef.current;
     const [facts, recents] = await Promise.all([store.listFacts(), store.listRecents()]);
+    const counts = sharedChatActivityStore.countsByConversation();
     setMemory({
       facts: facts.map((f) => ({ id: f.text, text: f.text, ts: f.ts })),
       playbooks: listPlaybooks().map((p) => ({
@@ -2241,11 +2339,15 @@ export function useBrain() {
         id: r.id,
         title: r.title,
         count: r.turns.length,
+        activityCount: counts[r.id] || 0,
         ts: r.savedAt,
       })),
       now: Date.now(),
     });
   }, []);
+  useEffect(() => {
+    listMemoryRef.current = listMemory;
+  }, [listMemory]);
   // ── One memory with the PC (brain/memory/sync.ts, desktop memory_sync.py) ─────
   // Sent when the link comes up, every minute while it's up, and just after a memory
   // or routine change; the PC answers with its own changes (memory.synced, below).
@@ -2366,6 +2468,7 @@ export function useBrain() {
         if (hit) res = removePlaybook(hit.name);
       } else if (kind === "conversation") {
         await memoryRef.current.deleteRecent(id);
+        sharedChatActivityStore.deleteForConversation(id);
         void listConversationsInner();
       }
       if (!res.ok) pushWarning(res.summary);
@@ -2397,6 +2500,13 @@ export function useBrain() {
   }, [cancelSpeech]);
   const stopSpeech = useCallback(() => {
     cancelSpeech();
+    if (activeTurnRef.current) {
+      sharedChatActivityStore.finalizePending(
+        activeTurnRef.current.conversationId,
+        "cancelled",
+        "Stopped by user.",
+      );
+    }
     setStatus("idle");
   }, [cancelSpeech]);
 
@@ -2909,6 +3019,8 @@ export function useBrain() {
     phoneApproval,
     resolvePhoneApproval,
     conversations,
+    activeConversationId,
+    chatActivity,
     memory,
     listMemory,
     rememberFact,

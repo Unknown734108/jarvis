@@ -1,6 +1,8 @@
 import { useState } from "react";
 import StateMessage from "./StateMessage";
 import ModalPanel from "./ModalPanel";
+import WaitingCard from "./WaitingCard";
+import { buildWaitingItems } from "./waitingItems";
 import { stepIcon } from "../hooks/agentActivity";
 import { ACTIVE_TASK_STATES, TERMINAL_TASK_STATES } from "../hooks/taskCenter";
 import { taskDisplayState, TASK_LABELS } from "../hooks/workflowTasks";
@@ -62,12 +64,24 @@ function updatedTime(value) {
   return value && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onStopAll, onReview }) {
+export default function AgentActivity({
+  tasks,
+  onClose,
+  onClear,
+  onStopTask,
+  onStopAll,
+  onReview,
+  waitingItems,
+  onOpenWaiting,
+}) {
   const [zoom, setZoom] = useState(null);
   const ordered = [...(tasks || [])].sort(
     (a, b) => (updatedTime(b.updatedAt)?.getTime() || 0) - (updatedTime(a.updatedAt)?.getTime() || 0),
   );
   const hasActive = ordered.some((task) => ACTIVE_TASK_STATES.has(task.status));
+  const attentionItems = Array.isArray(waitingItems)
+    ? waitingItems
+    : buildWaitingItems({ tasks: ordered });
 
   return (
     <ModalPanel
@@ -90,6 +104,22 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
       }
     >
       <>
+        {attentionItems.length > 0 && (
+          <WaitingCard
+            items={attentionItems}
+            compact
+            onOpenItem={
+              onOpenWaiting
+                ? onOpenWaiting
+                : onReview
+                  ? (item) => {
+                      const hit = ordered.find((t) => t.id === item.taskId);
+                      if (hit) onReview(hit);
+                    }
+                  : undefined
+            }
+          />
+        )}
         {ordered.length === 0 ? (
           <StateMessage variant="empty" icon="inbox" title="No tasks yet">
             Conversations, PC and phone work appear here with live progress, recovery details

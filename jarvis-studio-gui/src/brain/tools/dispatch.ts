@@ -112,7 +112,10 @@ export interface DispatchDeps {
    *  activity log recorded button presses and nothing JARVIS did by voice, and a
    *  spoken "make the HUD red" persisted without re-rendering. Hanging those
    *  concerns here instead of on one call site is what stops that recurring. */
-  onDispatched?: (spec: ActionSpec, result: ToolResult) => void;
+  onDispatched?: (spec: ActionSpec, result: ToolResult, callId?: string) => void;
+  /** Optional observer invoked just before a tool executes; may return an opaque callId
+   *  that is passed back to `onDispatched` so running/finished traces pair accurately. */
+  onDispatchStart?: (spec: ActionSpec) => string | void;
   /** A turn limited to these tools (a command from the paired PC: FROM_PC_TOOLS). The
    *  turn loop refuses any other call, advertised or not, before it is dispatched. */
   onlyTools?: ReadonlySet<string>;
@@ -126,6 +129,13 @@ export interface DispatchDeps {
  * remember to wire a new one up.
  */
 export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<ToolResult> {
+  let callId: string | undefined;
+  try {
+    const token = deps.onDispatchStart?.(spec);
+    if (typeof token === "string" && token) callId = token;
+  } catch {
+    /* an observer must never fail the action it's observing */
+  }
   const result: ToolResult =
     deps.informationOnly && !informationOnly(spec)
       ? {
@@ -135,7 +145,8 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
         }
       : await dispatchInner(spec, deps);
   try {
-    deps.onDispatched?.(spec, result);
+    if (callId !== undefined) deps.onDispatched?.(spec, result, callId);
+    else deps.onDispatched?.(spec, result);
   } catch {
     /* an observer must never fail the action it's observing */
   }

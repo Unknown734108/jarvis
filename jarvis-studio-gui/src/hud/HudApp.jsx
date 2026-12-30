@@ -18,6 +18,7 @@ import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
 import AstraBlip from "../components/AstraBlip";
 import AstraLogo from "../components/AstraLogo";
+import WaitingCard from "../components/WaitingCard";
 import { detectBlipEmotion } from "../components/blipState";
 import Icon from "../components/Icon";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
@@ -214,6 +215,9 @@ export function JarvisHUD({
   activeAgent,
   onPickAgent,
   onToggleAgents,
+  waitingItems = [],
+  onOpenWaiting,
+  chatActivity = [],
 }) {
   const c = config;
   const d = telemetry || DEFAULT_TELEMETRY;
@@ -481,6 +485,8 @@ export function JarvisHUD({
             </div>
           </div>
 
+          <WaitingCard items={waitingItems} onOpenItem={onOpenWaiting} />
+
           {lastReply && (
             <button type="button" className="hero-reply" onClick={() => setChatOpen(true)}>
               {lastAsk && <span className="hero-reply-q">{plain(lastAsk.text)}</span>}
@@ -623,6 +629,7 @@ export function JarvisHUD({
         pcPaired={Boolean(pcConfig?.host)}
         onPickAgent={onPickAgent}
         onToggleAgents={onToggleAgents}
+        chatActivity={chatActivity}
       />
     </div>
   );

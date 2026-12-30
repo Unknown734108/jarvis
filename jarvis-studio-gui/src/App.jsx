@@ -20,6 +20,7 @@ import SetupProgress from "./components/SetupProgress";
 import BootOverlay from "./components/BootOverlay";
 import Customize from "./components/Customize";
 import AgentActivity from "./components/AgentActivity";
+import { buildWaitingItems } from "./components/waitingItems";
 import CommandPalette from "./components/CommandPalette";
 import { agentById, agentsFor } from "./brain/agents";
 import { listRoutines } from "./brain/schedule/routines";
@@ -124,6 +125,7 @@ export default function App() {
     taskCenterTasks,
     taskCenterActive,
     conversations,
+    chatActivity,
     memory,
     listMemory,
     rememberFact,
@@ -188,9 +190,23 @@ export default function App() {
     stopAllTasks,
   } = useAssistant();
 
-  const unifiedTasks = taskCenterTasks || agentTasks || [];
+  const unifiedTasks = useMemo(
+    () => taskCenterTasks || agentTasks || [],
+    [taskCenterTasks, agentTasks],
+  );
   const anyTaskActive =
     taskCenterActive ?? unifiedTasks.some((task) => ACTIVE_TASK_STATES.has(task.status));
+  const waitingItems = useMemo(
+    () =>
+      buildWaitingItems({
+        phoneApproval,
+        permissionRequest,
+        clarifyRequest,
+        pcPasskeyRequest,
+        tasks: unifiedTasks,
+      }),
+    [phoneApproval, permissionRequest, clarifyRequest, pcPasskeyRequest, unifiedTasks],
+  );
 
   // App owns the overlay state so JARVIS can drive them via ui_action too.
   const [chatOpen, setChatOpen] = useState(false);
@@ -997,6 +1013,13 @@ export default function App() {
           runAction={runAction}
           onSaveDirs={saveDirs}
           conversations={conversations}
+          chatActivity={chatActivity}
+          waitingItems={waitingItems}
+          onOpenWaiting={(item) => {
+            if (item?.target === "tasks") setActivityOpen(true);
+            else if (item?.target === "clarify") document.querySelector(".clarify-input")?.focus();
+            else document.querySelector(".perm-approve, .perm-dialog button")?.focus();
+          }}
           onNewChat={newConversation}
           onOpenConversation={openConversation}
           onDeleteConversation={deleteConversation}
@@ -1154,6 +1177,7 @@ export default function App() {
       {activityOpen && (
         <AgentActivity
           tasks={unifiedTasks}
+          waitingItems={waitingItems}
           onClose={() => setActivityOpen(false)}
           onClear={clearAgentTasks}
           onStopTask={stopTask}

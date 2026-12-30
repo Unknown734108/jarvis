@@ -13,6 +13,7 @@ import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../compone
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
+import ChatToolActivity from "../components/ChatToolActivity";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -776,7 +777,11 @@ export function MemoryOverlay({
                     <div className="memx-row">
                       <span className="memx-text">{c.title}</span>
                       <span className="memx-meta">
-                        {c.count} messages · {memDate(c.ts)}
+                        {c.count} messages
+                        {c.activityCount > 0
+                          ? ` · ${c.activityCount} action${c.activityCount === 1 ? "" : "s"}`
+                          : ""}
+                        {` · ${memDate(c.ts)}`}
                       </span>
                       {forgetBtn("conversation", c.id, "Delete")}
                       <button
@@ -972,7 +977,7 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy }) {
+const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, activity }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   const user = m.role === "user";
   return (
@@ -988,6 +993,9 @@ const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy }) {
           <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} />
         )}
       </div>
+      {!user && Array.isArray(activity) && activity.length > 0 && (
+        <ChatToolActivity entries={activity} />
+      )}
       {!user && !m.streaming && m.text && onCopy && (
         <button
           type="button"
@@ -1003,10 +1011,12 @@ const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy }) {
   );
 });
 
-// Relative "time ago" for the history list (ts is epoch seconds).
+// Relative "time ago" for the history list (handles both epoch ms and legacy seconds).
 function timeAgo(ts) {
-  if (!ts) return "";
-  const s = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+  if (!ts || !Number.isFinite(Number(ts))) return "";
+  const raw = Number(ts);
+  const secs = raw > 1e12 ? raw / 1000 : raw;
+  const s = Math.max(0, Math.floor(Date.now() / 1000 - secs));
   if (s < 60) return "just now";
   const m = Math.floor(s / 60);
   if (m < 60) return `${m} min ago`;
@@ -1083,6 +1093,7 @@ export function ChatOverlay({
   pcPaired = false,
   onPickAgent,
   onToggleAgents,
+  chatActivity = [],
 }) {
   const [draft, setDraft] = useState("");
   const [histOpen, setHistOpen] = useState(false);
@@ -1228,8 +1239,11 @@ export function ChatOverlay({
                   <button type="button" className="cv-hist-open" onClick={() => openConv(c.id)}>
                     <span className="sp-label">{c.title}</span>
                     <span className="sp-desc">
-                      {timeAgo(c.ts)}
+                      {timeAgo(c.ts ?? c.saved_at)}
                       {c.count ? `, ${c.count} message${c.count === 1 ? "" : "s"}` : ""}
+                      {c.activityCount > 0
+                        ? ` · ${c.activityCount} action${c.activityCount === 1 ? "" : "s"}`
+                        : ""}
                     </span>
                   </button>
                   {/* Two taps, as on the desktop: a stray one can't lose a chat. */}
@@ -1411,7 +1425,17 @@ export function ChatOverlay({
     >
       <div className="cv" aria-live="polite">
         {messages.map((m) => (
-          <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} />
+          <ChatMessage
+            key={m.id}
+            m={m}
+            runAction={runAction}
+            onCopy={copy}
+            activity={
+              m.role !== "user" && m.id && chatActivity.length > 0
+                ? chatActivity.filter((e) => e.messageId === m.id)
+                : undefined
+            }
+          />
         ))}
         {/* Until you've said something — the launch greeting alone used to hide these. */}
         {!messages.some((m) => m.role === "user") && (

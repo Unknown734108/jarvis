@@ -42,8 +42,10 @@ export interface MemoryStore {
   loadRecent(id: string): Promise<ChatMessage[] | null>;
   deleteRecent(id: string): Promise<void>;
   clearRecents(): Promise<void>;
-  /** Restore a saved thread as the active conversation turns. */
+  /** Restore a saved thread as the active conversation, archiving the current one safely. */
   restoreRecent(id: string): Promise<boolean>;
+  /** Stable identifier of the currently active conversation thread. */
+  activeThreadId(): string;
 }
 
 const FACTS_KEY = "jarvis.android.facts.v1";
@@ -56,6 +58,7 @@ const FACT_GONE_KEY = "jarvis.android.facts.gone.v1";
 const GONE_KEEP_MS = 90 * 86_400_000;
 const TURNS_KEY = "jarvis.android.turns.v1";
 const RECENTS_KEY = "jarvis.android.recents.v1";
+const ACTIVE_THREAD_KEY = "jarvis.android.active_thread.v1";
 
 const MAX_TURNS = 40; // store ~40 turns (project context-tuning note)
 const CLIP_CHARS = 2800; // clip a single turn's content before persisting
@@ -267,8 +270,8 @@ export function markFactGone(keys: string[], at: number = Date.now()): void {
 export class PersistentStore implements MemoryStore {
   private kv: KV;
 
-  constructor() {
-    this.kv = makeKV();
+  constructor(kv?: KV) {
+    this.kv = kv ?? makeKV();
   }
 
   // ── Durable facts ──
@@ -370,52 +373,78 @@ export class PersistentStore implements MemoryStore {
   }
 
   // ── Conversation history ──
+  activeThreadId(): string {
+    const existing = safeGet(this.kv, ACTIVE_THREAD_KEY);
+    if (existing && existing.trim()) return existing.trim();
+    const created = threadId();
+    writeJsonRaw(this.kv, ACTIVE_THREAD_KEY, created);
+    return created;
+  }
+
+  private readTurns(): ChatMessage[] {
+    return sanitizeTurns(readJson<unknown>(this.kv, TURNS_KEY, []));
+  }
+
+  private readRecents(): ArchivedThread[] {
+    return sanitizeRecents(readJson<unknown>(this.kv, RECENTS_KEY, []));
+  }
+
   async recentTurns(limit = MAX_TURNS): Promise<ChatMessage[]> {
-    const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
+    const turns = this.readTurns();
     return turns.slice(-limit);
   }
 
   async appendTurn(message: ChatMessage): Promise<void> {
-    const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
+    if (!message || typeof message.content !== "string") return;
+    // Ensure the active conversation has a durable id as soon as turns exist.
+    this.activeThreadId();
+    const turns = this.readTurns();
     turns.push({ ...message, content: clip(message.content) });
     // Keep only the last MAX_TURNS so persisted history stays bounded.
     writeJson(this.kv, TURNS_KEY, turns.slice(-MAX_TURNS));
   }
 
   async archiveConversation(): Promise<void> {
-    const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
+    const turns = this.readTurns();
+    const activeId = safeGet(this.kv, ACTIVE_THREAD_KEY)?.trim() || "";
     if (turns.length) {
-      const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
-      const firstUser = turns.find((t) => t.role === "user");
-      const title = (firstUser?.display ?? firstUser?.content ?? "Conversation").slice(0, 60);
-      recents.push({ id: threadId(), title, savedAt: Date.now(), turns });
-      writeJson(this.kv, RECENTS_KEY, recents.slice(-MAX_RECENTS));
+      const recents = this.readRecents();
+      const nextRecents = upsertArchiveEntry(recents, turns, activeId || threadId());
+      // Never wipe the active chat if archiving to localStorage fails (e.g. quota full).
+      if (!writeJson(this.kv, RECENTS_KEY, nextRecents)) return;
     }
-    writeJson(this.kv, TURNS_KEY, []);
+    if (!writeJson(this.kv, TURNS_KEY, [])) return;
+    writeJsonRaw(this.kv, ACTIVE_THREAD_KEY, threadId());
   }
 
   async clearConversation(): Promise<ToolResult> {
-    writeJson(this.kv, TURNS_KEY, []);
+    if (!writeJson(this.kv, TURNS_KEY, [])) {
+      return {
+        ok: false,
+        summary: "I couldn't clear this conversation — on-device storage is unavailable.",
+        error: "storage_full",
+      };
+    }
+    writeJsonRaw(this.kv, ACTIVE_THREAD_KEY, threadId());
     return { ok: true, summary: "Conversation cleared." };
   }
 
   async listRecents(): Promise<ArchivedThread[]> {
-    return readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []).slice().reverse();
+    return this.readRecents().slice().reverse();
   }
 
   async loadRecent(id: string): Promise<ChatMessage[] | null> {
-    const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
-    const hit = recents.find((r) => r.id === id);
-    return hit ? [...hit.turns] : null;
+    if (!id || typeof id !== "string") return null;
+    const hit = this.readRecents().find((r) => r.id === id);
+    return hit ? hit.turns.map((t) => ({ ...t })) : null;
   }
 
   async deleteRecent(id: string): Promise<void> {
-    const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
-    writeJson(
-      this.kv,
-      RECENTS_KEY,
-      recents.filter((r) => r.id !== id),
-    );
+    if (!id || typeof id !== "string") return;
+    const recents = this.readRecents();
+    const filtered = recents.filter((r) => r.id !== id);
+    if (filtered.length === recents.length) return;
+    writeJson(this.kv, RECENTS_KEY, filtered);
   }
 
   async clearRecents(): Promise<void> {
@@ -423,15 +452,164 @@ export class PersistentStore implements MemoryStore {
   }
 
   async restoreRecent(id: string): Promise<boolean> {
-    const turns = await this.loadRecent(id);
-    if (!turns) return false;
-    writeJson(this.kv, TURNS_KEY, turns);
+    if (!id || typeof id !== "string") return false;
+    const recents = this.readRecents();
+    const target = recents.find((r) => r.id === id);
+    if (!target || target.turns.length === 0) return false;
+
+    const currentTurns = this.readTurns();
+    const currentId = safeGet(this.kv, ACTIVE_THREAD_KEY)?.trim() || "";
+    const prevTurnsRaw = safeGet(this.kv, TURNS_KEY);
+    const prevRecentsRaw = safeGet(this.kv, RECENTS_KEY);
+    const prevActiveRaw = safeGet(this.kv, ACTIVE_THREAD_KEY);
+
+    // Pop the thread being restored out of Recents so it never appears in both places.
+    const withoutTarget = recents.filter((r) => r.id !== id);
+    const outgoingId = currentId && currentId !== id ? currentId : threadId();
+    const nextRecents = currentTurns.length
+      ? upsertArchiveEntry(withoutTarget, currentTurns, outgoingId)
+      : withoutTarget;
+
+    // If the user somehow re-opened the exact active id with turns already matching,
+    // just drop the duplicate archived copy cleanly without losing history.
+    const turnsToRestore = target.turns.map((t) => ({ ...t }));
+
+    // Commit archive FIRST so a quota failure never destroys the outgoing conversation.
+    if (!writeJson(this.kv, RECENTS_KEY, nextRecents)) {
+      return false;
+    }
+    if (!writeJson(this.kv, TURNS_KEY, turnsToRestore)) {
+      // Roll back Recents to its exact previous raw value if activating the target fails.
+      restoreRaw(this.kv, RECENTS_KEY, prevRecentsRaw);
+      return false;
+    }
+    if (!writeJsonRaw(this.kv, ACTIVE_THREAD_KEY, target.id)) {
+      // Keep active thread pointer consistent with active turns; roll back both if needed.
+      restoreRaw(this.kv, TURNS_KEY, prevTurnsRaw);
+      restoreRaw(this.kv, RECENTS_KEY, prevRecentsRaw);
+      restoreRaw(this.kv, ACTIVE_THREAD_KEY, prevActiveRaw);
+      return false;
+    }
     return true;
   }
 }
 
+let threadSeq = 0;
+
 function threadId(): string {
-  return `t_${Date.now().toString(36)}`;
+  threadSeq = (threadSeq + 1) % 0xffff;
+  const rand = Math.random().toString(36).slice(2, 6);
+  return `t_${Date.now().toString(36)}_${threadSeq.toString(36)}${rand}`;
+}
+
+function safeGet(kv: KV, key: string): string | null {
+  try {
+    return kv.get(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonRaw(kv: KV, key: string, value: string): boolean {
+  try {
+    kv.set(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function restoreRaw(kv: KV, key: string, raw: string | null): void {
+  try {
+    if (raw === null) kv.remove(key);
+    else kv.set(key, raw);
+  } catch {
+    /* best-effort rollback */
+  }
+}
+
+const VALID_ROLES = new Set(["system", "user", "assistant", "tool"]);
+
+function sanitizeTurns(raw: unknown): ChatMessage[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ChatMessage[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const m = item as Record<string, unknown>;
+    if (typeof m.role !== "string" || !VALID_ROLES.has(m.role)) continue;
+    if (typeof m.content !== "string") continue;
+    out.push(item as ChatMessage);
+  }
+  return out.slice(-MAX_TURNS);
+}
+
+function sanitizeRecents(raw: unknown): ArchivedThread[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const out: ArchivedThread[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.id !== "string" || !r.id.trim()) continue;
+    if (seenIds.has(r.id)) continue;
+    const turns = sanitizeTurns(r.turns);
+    if (!turns.length) continue;
+    const title =
+      typeof r.title === "string" && r.title.trim()
+        ? r.title.slice(0, 60)
+        : deriveTitle(turns);
+    const savedAt =
+      typeof r.savedAt === "number" && Number.isFinite(r.savedAt) && r.savedAt > 0
+        ? r.savedAt
+        : Date.now();
+    seenIds.add(r.id);
+    out.push({ id: r.id, title, savedAt, turns });
+  }
+  return out.slice(-MAX_RECENTS);
+}
+
+function deriveTitle(turns: ChatMessage[]): string {
+  const firstUser = turns.find((t) => t.role === "user");
+  const base = (firstUser?.display ?? firstUser?.content ?? "Conversation").trim();
+  return (base || "Conversation").slice(0, 60);
+}
+
+function turnsSignature(turns: ChatMessage[]): string {
+  return JSON.stringify(
+    turns.map((t) => [t.role, t.display ?? "", t.content]),
+  );
+}
+
+function upsertArchiveEntry(
+  recents: ArchivedThread[],
+  turns: ChatMessage[],
+  candidateId: string,
+): ArchivedThread[] {
+  const sig = turnsSignature(turns);
+  const title = deriveTitle(turns);
+  const now = Date.now();
+  const byId = recents.findIndex((r) => r.id === candidateId);
+  if (byId >= 0) {
+    const updated: ArchivedThread = {
+      id: candidateId,
+      title,
+      savedAt: now,
+      turns: turns.map((t) => ({ ...t })),
+    };
+    const rest = recents.filter((_, idx) => idx !== byId);
+    return [...rest, updated].slice(-MAX_RECENTS);
+  }
+  // Prevent duplicate archive entries when the exact same conversation turns were already saved.
+  const bySig = recents.findIndex((r) => turnsSignature(r.turns) === sig);
+  if (bySig >= 0) {
+    const existing = recents[bySig];
+    const rest = recents.filter((_, idx) => idx !== bySig);
+    return [...rest, { ...existing, savedAt: now }].slice(-MAX_RECENTS);
+  }
+  return [
+    ...recents,
+    { id: candidateId, title, savedAt: now, turns: turns.map((t) => ({ ...t })) },
+  ].slice(-MAX_RECENTS);
 }
 
 /** The default store the brain uses: persistent when storage is available. */

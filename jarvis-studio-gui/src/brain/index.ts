@@ -52,8 +52,15 @@ const SENT_HISTORY_TURNS = 12;
 
 export interface Brain {
   /** `display` is the chat's text for the turn when it differs (see ChatMessage);
-   *  `images` are base64 JPEGs the user attached, for the model to look at. */
-  ask(text: string, display?: string, images?: string[], agent?: AgentId): Promise<string>;
+   *  `images` are base64 JPEGs the user attached, for the model to look at;
+   *  `replyId` is persisted on the assistant turn so tool activity re-attaches after restart. */
+  ask(
+    text: string,
+    display?: string,
+    images?: string[],
+    agent?: AgentId,
+    replyId?: string,
+  ): Promise<string>;
   /** A command the paired PC sent (desktop phone_link.py): a turn limited to
    *  FROM_PC_TOOLS. `ok` requires executed tools and verified task completion —
    *  never just the reply's words. */
@@ -97,6 +104,8 @@ export interface BrainOptions {
   /** Fires after every action the brain dispatches — the HUD uses it to log the
    *  activity and re-render anything the action changed. */
   onDispatched?: DispatchDeps["onDispatched"];
+  /** Fires immediately before each action executes so live activity stays honest. */
+  onDispatchStart?: DispatchDeps["onDispatchStart"];
 }
 
 /**
@@ -195,6 +204,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       shouldStopPhoneTask: opts.shouldStopPhoneTask,
       authorizePhoneAction: opts.authorizePhoneAction,
       onDispatched: opts.onDispatched,
+      onDispatchStart: opts.onDispatchStart,
       ...(scope?.onlyTools ? { onlyTools: scope.onlyTools } : {}),
     };
   }
@@ -229,10 +239,12 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     display?: string,
     images?: string[],
     scope?: TurnScope,
+    replyId?: string,
   ): Promise<{ reply: string; toolResults: ToolResult[]; status?: ResultStatus }> {
     const turnStartMs = Date.now();
     const config = getConfig();
     const deps = makeDeps(config, scope);
+    const idTag = replyId ? { id: replyId } : {};
 
     // Zero-LLM fast path for local everyday commands (time, date, math, quick device
     // controls, app launches, call status). Every device action still flows through
@@ -245,14 +257,14 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         deps.onUiCommand?.("stop");
         const reply = "Stopped.";
         await memory.appendTurn({ role: "user", content: text, display });
-        await memory.appendTurn({ role: "assistant", content: reply });
+        await memory.appendTurn({ role: "assistant", content: reply, ...idTag });
         return { reply, toolResults: [], status: "succeeded" };
       }
       if (local?.kind === "answer") {
         sharedLatencyMonitor.recordLocalHit();
         sharedLatencyMonitor.record("local_route", Date.now() - turnStartMs);
         await memory.appendTurn({ role: "user", content: text, display });
-        await memory.appendTurn({ role: "assistant", content: local.text });
+        await memory.appendTurn({ role: "assistant", content: local.text, ...idTag });
         return { reply: local.text, toolResults: [], status: "succeeded" };
       }
       if (local?.kind === "dispatch") {
@@ -260,7 +272,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         const res = await standalone(local.spec, deps, text);
         sharedLatencyMonitor.record("local_route", Date.now() - turnStartMs);
         await memory.appendTurn({ role: "user", content: text, display });
-        await memory.appendTurn({ role: "assistant", content: res.summary });
+        await memory.appendTurn({ role: "assistant", content: res.summary, ...idTag });
         return { reply: res.summary, toolResults: [res], status: res.result?.status };
       }
     }
@@ -278,7 +290,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     if (!scope && !images?.length && isDirectNotificationRequest(text)) {
       const notices = await standalone({ type: "notifications" }, deps, text);
       await memory.appendTurn({ role: "user", content: text, display });
-      await memory.appendTurn({ role: "assistant", content: notices.summary });
+      await memory.appendTurn({ role: "assistant", content: notices.summary, ...idTag });
       return { reply: notices.summary, toolResults: [notices], status: notices.result?.status };
     }
 
@@ -288,7 +300,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     if (!scope && !images?.length && isDirectWeatherRequest(text)) {
       const weather = await standalone({ type: "weather" }, deps, text);
       await memory.appendTurn({ role: "user", content: text, display });
-      await memory.appendTurn({ role: "assistant", content: weather.summary });
+      await memory.appendTurn({ role: "assistant", content: weather.summary, ...idTag });
       return { reply: weather.summary, toolResults: [weather], status: weather.result?.status };
     }
 
@@ -298,7 +310,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     if (!scope && !images?.length && isImageGenerationRequest(text) && !isComplexTask(text)) {
       const image = await standalone({ type: "generate_image", prompt: text }, deps);
       await memory.appendTurn({ role: "user", content: text, display });
-      await memory.appendTurn({ role: "assistant", content: image.summary });
+      await memory.appendTurn({ role: "assistant", content: image.summary, ...idTag });
       return { reply: image.summary, toolResults: [image], status: image.result?.status };
     }
 
@@ -364,13 +376,13 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       content: images?.length ? `${text} [photo attached]` : text,
       display,
     });
-    await memory.appendTurn({ role: "assistant", content: reply });
+    await memory.appendTurn({ role: "assistant", content: reply, ...idTag });
     return { reply, toolResults, status };
   }
 
   return {
     // "@files …" in the words beats the row's pick; the chat keeps showing what was typed.
-    ask: async (text, display, images, agent) => {
+    ask: async (text, display, images, agent, replyId) => {
       const named = mention(text);
       const request = named.agent ? named.rest : text;
       const shown = display ?? (named.agent ? text : undefined);
@@ -386,10 +398,14 @@ export function createBrain(opts: BrainOptions = {}): Brain {
           result.summary?.trim() ||
           (result.ok ? "Done on your PC, sir." : "I couldn't finish that on your PC, sir.");
         await memory.appendTurn({ role: "user", content: request, display: shown });
-        await memory.appendTurn({ role: "assistant", content: reply });
+        await memory.appendTurn({
+          role: "assistant",
+          content: reply,
+          ...(replyId ? { id: replyId } : {}),
+        });
         return reply;
       }
-      return (await turn(request, shown, images, route ?? undefined)).reply;
+      return (await turn(request, shown, images, route ?? undefined, replyId)).reply;
     },
     askFromPc: async (text) => {
       const { reply, toolResults, status } = await turn(
